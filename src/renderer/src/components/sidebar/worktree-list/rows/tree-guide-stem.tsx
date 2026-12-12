@@ -4,8 +4,8 @@ import {
   WORKTREE_SECTION_HEADER_PADDING_LEFT
 } from './indentation'
 
-/** Half of the 16px header icon, so the stem hangs from the icon's center column. */
-const HEADER_ICON_CENTER_OFFSET = 8
+/** Offset from header left padding so the stem aligns with GROUPED_WORKTREE_CHILD_INDENT (10 + 3 = 13px). */
+const HEADER_STEM_OFFSET = 3
 
 export function WorktreeTreeStem({
   isProjectHeader,
@@ -17,6 +17,6 @@ export function WorktreeTreeStem({
   const left =
     (isProjectHeader
       ? getProjectGroupHeaderPaddingLeft(projectGroupDepth ?? 0)
-      : WORKTREE_SECTION_HEADER_PADDING_LEFT) + HEADER_ICON_CENTER_OFFSET
+      : WORKTREE_SECTION_HEADER_PADDING_LEFT) + HEADER_STEM_OFFSET
   return <span data-worktree-tree-stem="" aria-hidden style={{ left }} />
 }

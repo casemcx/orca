@@ -198,7 +198,7 @@ export function useWorktreeRowGeometry(args: {
             next && range.next !== undefined
               ? Math.max(0, next.start + projection.frames[range.next].before - bottom)
               : projection.frames[range.first].parent === null
-                ? 6
+                ? 2
                 : 4
           return [
             {

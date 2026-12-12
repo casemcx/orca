@@ -3214,7 +3214,7 @@ html.native-shell .app-layout {
 
 [data-worktree-tree-stem] {
   position: absolute;
-  top: calc(50% + 8px);
+  top: calc(50% + 9px);
   bottom: 0;
   width: 1px;
   pointer-events: none;
@@ -3230,22 +3230,22 @@ html.native-shell .app-layout {
 }
 
 [data-worktree-tree-row]::before {
-  /* The virtual list leaves 6px between rows; reach across it so the guide stays one line. */
-  top: -6px;
-  bottom: -6px;
+  /* The virtual list leaves 2px between rows; reach across it so the guide stays one line. */
+  top: -2px;
+  bottom: -2px;
   left: var(--worktree-tree-x);
   width: 1px;
 }
 
 [data-worktree-tree-row='end']::before {
   bottom: auto;
-  height: 24px;
+  height: 18px;
 }
 
 [data-worktree-tree-row]::after {
-  top: 18px;
+  top: 16px;
   left: var(--worktree-tree-x);
-  width: 12px;
+  width: 9px;
   height: 1px;
 }
 

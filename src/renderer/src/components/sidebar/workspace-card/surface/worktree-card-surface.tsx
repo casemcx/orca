@@ -83,7 +83,7 @@ export function WorktreeCardSurface({ card }: { card: WorktreeCardController }):
     ? {
         ...frameCardStyle,
         marginLeft: TREE_GUIDE_ELBOW_PX,
-        paddingLeft: frame.statusLane ? frameCardStyle?.paddingLeft : '2px',
+        paddingLeft: frame.statusLane ? frameCardStyle?.paddingLeft : '6px',
         width: `calc(100% - ${TREE_GUIDE_ELBOW_PX}px)`
       }
     : frameCardStyle
@@ -98,7 +98,7 @@ export function WorktreeCardSurface({ card }: { card: WorktreeCardController }):
         titleOnlyCard
           ? card.compactLine
             ? 'py-px'
-            : 'py-2'
+            : 'py-1.5'
           : newCardStyleV2
             ? 'py-1.5'
             : 'pt-1.25 pb-1.5',

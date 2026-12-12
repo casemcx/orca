@@ -1,9 +1,9 @@
 import type { RenderRow } from '../listing/render-row'
 
-/** Elbow from the folder-icon column to the card. Matches the extra left margin on a tree child. */
-export const TREE_GUIDE_ELBOW_PX = 12
-/** Vertical center of a single-line card, where the status dot sits. */
-export const TREE_GUIDE_ROW_CENTER_PX = 18
+/** Elbow from the tree rail to the card. Matches the extra left margin on a tree child. */
+export const TREE_GUIDE_ELBOW_PX = 9
+/** Vertical center of a single-line card (py-1.5 + 18px line + 2px border = 32px). */
+export const TREE_GUIDE_ROW_CENTER_PX = 16
 /**
  * Tree children trade this much inner padding for the elbow margin, so the title stays put
  * while the selected fill starts at the elbow.
