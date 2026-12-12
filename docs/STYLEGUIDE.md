@@ -40,7 +40,7 @@ Tokens pair a **surface** with a **foreground** that meets contrast on it; alway
 
 ## Typography
 
-- Sans is `Geist`, never `Inter` or system sans. Mono is `var(--font-mono)` for paths, code, terminal-adjacent UI, and anything literal.
+- Sans is `Cascadia Code`, never `Inter` or system sans. Mono is `var(--font-mono)` for paths, code, terminal-adjacent UI, and anything literal.
 - Body letter-spacing is set globally on `body`; don't override per component.
 - Use Tailwind's scale. Common: 14px body/default buttons, 13px sidebar items and dense rows, 12px sub-text and paths, 11px uppercase meta/captions.
 - Use `text-2xs` (11px) and `text-3xs` (10px), not `text-[11px]` / `text-[10px]`.

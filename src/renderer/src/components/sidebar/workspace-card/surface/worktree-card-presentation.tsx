@@ -73,11 +73,10 @@ export function buildWorktreeCardPresentation(card: WorktreeCardController) {
   )
   const showHostContextBadge = !!contextLabel && (!compactCards || !!showProjectName)
   const showDetachedHeadInMetaRow = cardDetails.metaRow && !isFolder && detachedHeadDisplay !== null
+  const trimmedVisibleCardTitle = visibleCardTitle.trim()
+  // The title already is the branch; a second copy only repeats it.
   const showBranch =
-    !isFolder &&
-    branch.length > 0 &&
-    !newCardStyle &&
-    (!compactCards || branch !== worktree.displayName)
+    !isFolder && branch.length > 0 && !newCardStyle && branch !== trimmedVisibleCardTitle
   const showConflictOperationBadge = conflictOperation === 'cherry-pick'
   const hasMetadataBadge = showConflictOperationBadge
   const showUnreadQuickAction = !affiliateListMode && showStatus && !newCardStyle
@@ -103,7 +102,6 @@ export function buildWorktreeCardPresentation(card: WorktreeCardController) {
     ? hasDetailedMetaRowContent
     : hasMetadataBadge || cacheStartedAt != null
   const showHeaderActions = showTitleRowPrimary || showDeleteQuickAction
-  const trimmedVisibleCardTitle = visibleCardTitle.trim()
   const showBranchIdentityHover = newCardStyle
     ? Boolean(identityDisplay) &&
       !cardProps.includes('branch') &&

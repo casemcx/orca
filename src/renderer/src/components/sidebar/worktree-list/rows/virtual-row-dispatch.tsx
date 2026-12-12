@@ -36,6 +36,7 @@ import {
   type WorktreeItemRowContext
 } from './item-row'
 import { renderWorktreeSectionHeaderRow } from './SectionHeader'
+import { headerHasWorktreeTreeChild, isLastRepoTreeChild } from './tree-guide'
 import type { SectionHeaderRowContext } from './section-header-row-context'
 import type { WorktreeRowDragState } from '../drag/row-state'
 import type { Translate } from '@/i18n/use-translate'
@@ -167,7 +168,10 @@ function renderLineageGroupVirtualRow(
                 parent,
                 false,
                 renderWorktreeLineageDescendants(ctx.item, parent, children),
-                childIsActive
+                childIsActive,
+                ctx.groupBy === 'repo'
+                  ? { last: isLastRepoTreeChild(ctx.renderRows, vItem.index) }
+                  : undefined
               )
             : null}
       </div>
@@ -199,7 +203,9 @@ export function renderWorktreeVirtualRow(
           index: vItem.index,
           firstHeaderIndex: ctx.firstHeaderIndex
         }),
-        measureVirtualRowElement: ctx.measureVirtualRowElement
+        measureVirtualRowElement: ctx.measureVirtualRowElement,
+        showTreeStem:
+          ctx.groupBy === 'repo' && headerHasWorktreeTreeChild(ctx.renderRows, vItem.index)
       },
       t
     )
@@ -286,7 +292,16 @@ export function renderWorktreeVirtualRow(
           : undefined
       }
     >
-      {renderWorktreeItemRow(ctx.item, row, false)}
+      {renderWorktreeItemRow(
+        ctx.item,
+        row,
+        false,
+        undefined,
+        false,
+        ctx.groupBy === 'repo'
+          ? { last: isLastRepoTreeChild(ctx.renderRows, vItem.index) }
+          : undefined
+      )}
     </div>
   )
 }

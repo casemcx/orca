@@ -48,6 +48,7 @@ import {
   toggleSectionHeaderCollapse
 } from './header-event-guards'
 import { getWorktreeOptionId } from './option-dom'
+import { WorktreeTreeStem } from './tree-guide-stem'
 import type { SectionHeaderRowContext } from './section-header-row-context'
 import type { Translate } from '@/i18n/use-translate'
 
@@ -60,6 +61,7 @@ export function renderWorktreeSectionHeaderRow(
     hasStickyHost: boolean
     hasHeaderTopSpacing: boolean
     measureVirtualRowElement: (element: HTMLDivElement | null) => void
+    showTreeStem?: boolean
   },
   t?: Translate
 ): React.JSX.Element {
@@ -298,6 +300,12 @@ export function renderWorktreeSectionHeaderRow(
             }
           }}
         >
+          {args.showTreeStem ? (
+            <WorktreeTreeStem
+              isProjectHeader={isRepoHeader || isProjectGroupHeader}
+              projectGroupDepth={row.projectGroupDepth}
+            />
+          ) : null}
           {/* Stretch the title’s grab area to row height; action attributes exclude buttons while padding still arms drag. */}
           <div
             data-repo-header-drag-handle={isDraggableRepoHeader ? '' : undefined}

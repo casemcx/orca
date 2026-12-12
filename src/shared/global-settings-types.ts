@@ -79,6 +79,8 @@ export type GlobalSettings = GlobalSettingsBase & {
   uiLanguagePortugueseMigrationApplied?: boolean
   appIcon: AppIconId
   appFontFamily: string
+  /** One-shot: profiles that still stored the old Geist default pick up Cascadia Code once. */
+  appFontFamilyCascadiaDefaulted?: boolean
   editorAutoSave: boolean
   /** Days a release must be public before Orca offers it; absent/0 offers releases immediately. */
   updateDelayDays?: number

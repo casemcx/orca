@@ -34,6 +34,8 @@ export type WorktreeCardProps = {
   renameRowKey?: string
   contentIndent?: number
   flushSurface?: boolean
+  /** Grouped repo child: guide line sits outside the card, and selection is a fill instead of a border. */
+  treeGuide?: boolean
   lineageChildCount?: number
   lineageChildWorktreeIds?: readonly string[]
   lineageCollapsed?: boolean

@@ -1,6 +1,6 @@
 import { normalizeAgentDefaultSurface } from '../../../../shared/native-chat/native-chat-providers'
 import { normalizeNativeChatAppearanceSettings } from '../../../../shared/native-chat/native-chat-appearance-settings'
-import { getDefaultVoiceSettings } from '../../../../shared/constants'
+import { DEFAULT_APP_FONT_FAMILY, getDefaultVoiceSettings } from '../../../../shared/constants'
 import { normalizePRBotAuthorOverrides } from '../../../../shared/source-control/review-comments/pr-bot-author-overrides'
 import { normalizeTerminalQuickCommands } from '../../../../shared/terminal/quick-commands/terminal-quick-commands'
 import { normalizeOpenInApplications } from '../../../../shared/open-in-applications'
@@ -197,7 +197,23 @@ export function normalizeLoadedGlobalSettings(
       parsed.settings?.commitMessageAi ?? defaults.settings.commitMessageAi
     ),
     voice: { ...voice, sttModel: replaceRetiredSpeechModelId(voice.sttModel) },
-    voiceDictationModeDefaultedToAuto: true
+    voiceDictationModeDefaultedToAuto: true,
+    ...resolveLoadedAppFontFamily(parsed.settings)
+  }
+}
+
+function resolveLoadedAppFontFamily(
+  settings: PersistedState['settings'] | undefined
+): Pick<
+  NonNullable<PersistedState['settings']>,
+  'appFontFamily' | 'appFontFamilyCascadiaDefaulted'
+> {
+  const stored = settings?.appFontFamily?.trim()
+  const alreadyMoved = settings?.appFontFamilyCascadiaDefaulted === true
+  const keepStored = alreadyMoved || (stored !== undefined && stored !== '' && stored !== 'Geist')
+  return {
+    appFontFamily: keepStored ? stored || DEFAULT_APP_FONT_FAMILY : DEFAULT_APP_FONT_FAMILY,
+    appFontFamilyCascadiaDefaulted: true
   }
 }
 

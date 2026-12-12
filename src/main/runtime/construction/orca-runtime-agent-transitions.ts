@@ -30,6 +30,7 @@ import {
   TerminalAgentPhonePush,
   type TerminalAgentWorkspaceLabels
 } from '../push/notifications/terminal-agent-phone-push'
+import { CursorTerminalAutoContinue } from '../terminal/input/cursor-terminal-auto-continue'
 
 function unrefTimer(run: () => void, delayMs: number): { cancel: () => void } {
   const timer = setTimeout(run, delayMs)
@@ -102,6 +103,42 @@ export abstract class OrcaRuntimeWithAgentTransitions extends OrcaRuntimeWithWin
     takeOpenApproval: (paneKey, dispatchId) =>
       this.terminalWorkerApprovals.takeOpenApproval(paneKey, dispatchId)
   })
+  private readonly cursorTerminalAutoContinue = new CursorTerminalAutoContinue({
+    isCursorPty: (ptyId) => {
+      const pty = this.ptysById.get(ptyId)
+      if (!pty || !pty.connected || this.isPtyStopRequested(ptyId)) {
+        return false
+      }
+      return (
+        pty.foregroundAgent === 'cursor' ||
+        (pty.foregroundAgent === null && pty.launchAgent === 'cursor')
+      )
+    },
+    getPtyGeneration: (ptyId) => this.getPtyLifecycleGeneration(ptyId),
+    readScreenLines: (ptyId) => this.readLiveTerminalScreenLines(ptyId),
+    getTerminalHandle: (ptyId) => {
+      try {
+        return this.getTerminalHandlesForPtyId(ptyId)[0] ?? null
+      } catch {
+        return null
+      }
+    },
+    readLastDrivingInputAt: (ptyId) => this.terminalRunFacts.readLastDrivingInputAt(ptyId),
+    sendContinuePrompt: async (handle, prompt) => {
+      await this.sendTerminalAgentPrompt(handle, prompt, {
+        inputKind: 'orchestration',
+        composerReady: true
+      })
+    },
+    now: Date.now,
+    setTimer: unrefTimer,
+    onExhausted: (ptyId, attempts) => {
+      console.warn('[cursor-auto-continue] stopped after consecutive failures', { ptyId, attempts })
+    },
+    onSendError: (ptyId, error) => {
+      console.warn('[cursor-auto-continue] continue prompt delivery failed', { ptyId, error })
+    }
+  })
 
   private readonly externalConversations = installExternalConversations(this.store, this)
 
@@ -135,6 +172,11 @@ export abstract class OrcaRuntimeWithAgentTransitions extends OrcaRuntimeWithWin
     this.agentTransitions.subscribe((change) => this.terminalAgentPhonePush.observe(change))
     this.agentTransitions.subscribe((change) => this.terminalWorkerTurnStops.observe(change))
     this.agentTransitions.subscribe((change) => this.workerAutoReleaseActivity.observePane(change))
+    this.terminalRunFacts.onInput((ptyId, _now, inputKind) => {
+      if (inputKind === 'driving') {
+        this.cursorTerminalAutoContinue.observeUserInput(ptyId)
+      }
+    })
     const saveMovedWorkerSessions = watchMovedWorkerResumeSessions(
       this,
       () => this._orchestrationDb
@@ -146,6 +188,35 @@ export abstract class OrcaRuntimeWithAgentTransitions extends OrcaRuntimeWithWin
         console.warn('[orchestration] a worker conversation change was not saved', error)
       }
     })
+  }
+
+  override onPtyData(
+    ptyId: string,
+    data: string,
+    at: number,
+    sequenceChars?: number,
+    transformed?: boolean
+  ): number {
+    const prevLinesTotal = this.ptysById.get(ptyId)?.tailLinesTotal ?? 0
+    const seq = super.onPtyData(ptyId, data, at, sequenceChars, transformed)
+    const pty = this.ptysById.get(ptyId)
+    if (pty) {
+      const addedCount = Math.max(0, pty.tailLinesTotal - prevLinesTotal)
+      const newlyCompletedLines = addedCount > 0 ? pty.tailBuffer.slice(-addedCount) : []
+      this.cursorTerminalAutoContinue.observeOutput(
+        ptyId,
+        data,
+        newlyCompletedLines,
+        pty.tailPartialLine,
+        at
+      )
+    }
+    return seq
+  }
+
+  protected override disposePtyTitleTracker(ptyId: string): void {
+    this.cursorTerminalAutoContinue.forgetPty(ptyId)
+    super.disposePtyTitleTracker(ptyId)
   }
 
   /** Whether a worker's agent is in a turn now, working or waiting on the user; an automatic close never takes one. */

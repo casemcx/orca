@@ -5,6 +5,7 @@ import { cn } from '@/lib/class-names'
 import { AutoRenameFailedDialog } from '../identity/AutoRenameFailedDialog'
 import WorktreeContextMenu from '../../workspace-actions/context-menu/WorktreeContextMenu'
 import { useIsSleepingWorktree } from '../../workspace-actions/sleep/use-worktree-sleep-state'
+import { TREE_GUIDE_ELBOW_PX } from '../../worktree-list/rows/tree-guide'
 import { getWorktreeCardFrameGeometry } from './worktree-card-frame-geometry'
 import type { WorktreeCardController } from '../controller/use-worktree-card-controller'
 import { DEFAULT_WORKSPACE_CARD_TEMPLATE } from '../template/default-workspace-card'
@@ -42,7 +43,8 @@ export function WorktreeCardSurface({ card }: { card: WorktreeCardController }):
     handleContextMenuSelect,
     showRenameErrorDialog,
     setShowRenameErrorDialog,
-    contentIndent
+    contentIndent,
+    treeGuide
   } = card
   const isSleeping = useIsSleepingWorktree(worktree.id)
   const geometryFor = (statusLane: boolean) =>
@@ -57,7 +59,16 @@ export function WorktreeCardSurface({ card }: { card: WorktreeCardController }):
         : undefined
     }
   )
-  const { cardStyle } = geometryFor(frame.statusLane)
+  const { cardStyle: frameCardStyle } = geometryFor(frame.statusLane)
+  // Why: the elbow occupies the old gutter, so the fill starts at the dot instead of covering the guide.
+  const cardStyle = treeGuide
+    ? {
+        ...frameCardStyle,
+        marginLeft: TREE_GUIDE_ELBOW_PX,
+        paddingLeft: frame.statusLane ? frameCardStyle?.paddingLeft : '2px',
+        width: `calc(100% - ${TREE_GUIDE_ELBOW_PX}px)`
+      }
+    : frameCardStyle
   const titleOnlyCard = frame.singleLine
 
   const cardBody = (
@@ -65,7 +76,7 @@ export function WorktreeCardSurface({ card }: { card: WorktreeCardController }):
       className={cn(
         'relative flex cursor-pointer flex-col pr-1.5 transition-[background-color,border-color,opacity,box-shadow] duration-200 outline-none select-none',
         titleOnlyCard ? 'py-2' : 'pt-1.25 pb-1.5',
-        flushSurface ? 'ml-1 w-[calc(100%-0.25rem)]' : 'ml-1',
+        !treeGuide && (flushSurface ? 'ml-1 w-[calc(100%-0.25rem)]' : 'ml-1'),
         'overflow-hidden rounded-lg',
         // Navigation updates the live attribute before React; it must own the complete active style.
         isLineageDropTarget
@@ -84,6 +95,7 @@ export function WorktreeCardSurface({ card }: { card: WorktreeCardController }):
         isRuntimeDisconnected && !isDeleting && 'opacity-60'
       )}
       data-worktree-card-surface="true"
+      data-worktree-tree-child={treeGuide || undefined}
       data-worktree-card-active={
         isActiveSurface && !isLineageDropTarget ? activeSurfaceVariant : undefined
       }

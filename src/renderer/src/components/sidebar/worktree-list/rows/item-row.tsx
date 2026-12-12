@@ -17,6 +17,7 @@ import {
   LINEAGE_CHILDREN_INLINE_OFFSET,
   LINEAGE_NESTED_ROW_SURFACE_INSET
 } from './indentation'
+import { TREE_GUIDE_CONTENT_INDENT_PULL } from './tree-guide'
 import type { LineageToggleHandler } from '../../workspace-card/identity/worktree-lineage-toggle-handler-cache'
 import { stopNestedWorktreeCardBubble } from './header-event-guards'
 import type { WorktreeItemRow } from '../listing/renderable-rows'
@@ -89,9 +90,11 @@ export function renderWorktreeItemRow(
   itemRow: WorktreeItemRow,
   nested: boolean,
   lineageChildren?: React.ReactNode,
-  forceActiveSurface = false
+  forceActiveSurface = false,
+  treeGuide?: { last: boolean }
 ): React.JSX.Element {
   const { surfaceInset, cardContentIndent } = getWorktreeItemRowGeometry(ctx, itemRow, nested)
+  const showTreeGuide = treeGuide !== undefined && !nested && ctx.groupBy === 'repo'
   const lineageChildrenStyle = lineageChildren
     ? getLineageChildrenInlineStyle(LINEAGE_CHILDREN_INLINE_OFFSET)
     : undefined
@@ -120,6 +123,7 @@ export function renderWorktreeItemRow(
       data-worktree-drag-id={worktreeDragGroupKey ? itemRow.worktree.id : undefined}
       data-worktree-drag-group-key={worktreeDragGroupKey}
       data-worktree-drag-group-index={ctx.groupIndexByRowKey.get(itemRow.rowKey)}
+      data-worktree-tree-row={showTreeGuide ? (treeGuide.last ? 'end' : '') : undefined}
       className={cn(
         // Why: don't transition 'transform' — it lags/flashes when TanStack Virtual repositions adjacent rows.
         'relative transition-[opacity,filter] duration-150 ease-out',
@@ -147,7 +151,10 @@ export function renderWorktreeItemRow(
         ctx.onRowPointerDown(event, itemRow.worktree, itemRow.rowKey)
       }}
       style={{
-        paddingLeft: surfaceInset > 0 ? `${surfaceInset}px` : undefined
+        paddingLeft: surfaceInset > 0 ? `${surfaceInset}px` : undefined,
+        ...(showTreeGuide
+          ? ({ '--worktree-tree-x': `${surfaceInset}px` } as React.CSSProperties)
+          : undefined)
       }}
     >
       <WorktreeCard
@@ -169,7 +176,12 @@ export function renderWorktreeItemRow(
         selectedWorktrees={isMultiSelected ? ctx.selectedWorktrees : undefined}
         nativeDragEnabled={false}
         isLineageDropTarget={Boolean(isLineageDropTarget)}
-        contentIndent={cardContentIndent}
+        contentIndent={
+          showTreeGuide
+            ? Math.max(0, cardContentIndent - TREE_GUIDE_CONTENT_INDENT_PULL)
+            : cardContentIndent
+        }
+        treeGuide={showTreeGuide}
         flushSurface
         activationRowKey={itemRow.rowKey}
         onImmediateActivate={ctx.onImmediateActivate}

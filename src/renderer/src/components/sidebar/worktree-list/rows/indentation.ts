@@ -16,6 +16,8 @@ export const LINEAGE_CHILDREN_INLINE_OFFSET =
   LINEAGE_IMMEDIATE_PARENT_STEP - WORKTREE_CARD_SURFACE_MARGIN - FLUSH_CARD_MIN_CONTENT_INSET
 // Why: header icon+gap (22) vs. card margin+border+legacy lane+gap (23) minus pullback lands the title on the header label.
 const GROUPED_CARD_TITLE_HEADER_LABEL_OFFSET = 3
+// Why: a grouped worktree is a child of its repo header; sharing the header's x reads as a sibling.
+const GROUPED_WORKTREE_CHILD_INDENT = SIDEBAR_TREE_INDENT
 export const PROJECT_GROUP_HEADER_BASE_PADDING = 10
 // Why: shared with project headers so titles don't shift when grouping mode changes.
 export const WORKTREE_SECTION_HEADER_PADDING_LEFT = PROJECT_GROUP_HEADER_BASE_PADDING
@@ -42,6 +44,7 @@ export function getWorktreeCardContentIndent(args: {
   return args.isGrouped
     ? getProjectGroupHeaderPaddingLeft(args.groupDepth) +
         GROUPED_CARD_TITLE_HEADER_LABEL_OFFSET +
+        GROUPED_WORKTREE_CHILD_INDENT +
         lineageIndent
     : lineageIndent
 }
@@ -124,9 +127,11 @@ export function getWorktreeCardSurfaceInset(args: {
   isGrouped: boolean
   groupDepth: number
 }): number {
-  // Why: steps with group headers so each card edge keeps the same offset from its header icon.
+  // Why: steps with group headers, then one tree step so the card sits under the repo name.
   return args.isGrouped
-    ? getProjectGroupHeaderPaddingLeft(args.groupDepth) - PROJECT_GROUP_HEADER_BASE_PADDING
+    ? getProjectGroupHeaderPaddingLeft(args.groupDepth) -
+        PROJECT_GROUP_HEADER_BASE_PADDING +
+        GROUPED_WORKTREE_CHILD_INDENT
     : 0
 }
 
