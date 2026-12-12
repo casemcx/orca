@@ -11,7 +11,7 @@ export const TREE_GUIDE_ROW_CENTER_PX = 18
 export const TREE_GUIDE_CONTENT_INDENT_PULL = 7
 
 function isWorktreeTreeRow(row: RenderRow): boolean {
-  return row.type === 'item' || (row.type === 'lineage-group' && row.folder === undefined)
+  return row.type === 'item' && row.depth === 0
 }
 
 export function isLastRepoTreeChild(rows: readonly RenderRow[], index: number): boolean {

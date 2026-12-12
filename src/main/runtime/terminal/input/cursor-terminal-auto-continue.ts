@@ -1,4 +1,4 @@
-import { NATIVE_CHAT_USAGE_LIMIT_CONTINUE_MESSAGE } from '../../../../shared/native-chat/native-chat-usage-limit-cut'
+import { NATIVE_CHAT_USAGE_LIMIT_CONTINUE_MESSAGE } from '../../../../shared/native-chat/transcript/continuation/native-chat-usage-limit-cut'
 import { findTerminalWaitBlockedSignal } from '../../agent-state-rules/blocked-text-layer'
 
 export const CURSOR_TERMINAL_AUTO_CONTINUE_MAX_ATTEMPTS = 10

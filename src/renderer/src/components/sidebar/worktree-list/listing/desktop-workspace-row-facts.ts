@@ -1,8 +1,9 @@
+import { isWorktreeRetiredByRemoval } from '../../../../../../shared/worktree/removal/removal-visibility'
 import {
   getWorktreeExecutionHostId,
   type ExecutionHostId
-} from '../../../../../../shared/execution-host'
-import type { Repo } from '../../../../../../shared/repo-types'
+} from '../../../../../../shared/execution-host/execution-host'
+import type { Repo } from '../../../../../../shared/repository/repo-types'
 import type { TerminalTab } from '../../../../../../shared/workspace-layout/terminal-tab-types'
 import type { WorkspaceRowFactReader } from '../../../../../../shared/workspace-view/workspace-row-filters'
 import {
@@ -10,18 +11,24 @@ import {
   isCliCreatedWorkspace,
   isDefaultBranchWorkspace,
   isDetachedHeadWorkspace
-} from '../../../../../../shared/worktree/workspace-kinds'
-import { isWorkspaceOwnedBySomeoneElse } from '../../../../../../shared/workspace-creator-visibility'
-import { parseWorkspaceKey } from '../../../../../../shared/workspace-scope'
+} from '../../../../../../shared/worktree/visibility/workspace-kinds'
+import { isWorkspaceOwnedBySomeoneElse } from '../../../../../../shared/workspace-view/workspace-creator-visibility'
 import type { Worktree } from '../../../../../../shared/worktree/types'
+import {
+  hiddenProjectRowFacts,
+  type HiddenProjects
+} from '../../../../../../shared/project/catalog/hidden-projects'
 import { isInactiveWorkspace } from '@/lib/workspace/activity/worktree-activity-state'
 
 export type DesktopWorkspaceRowFactInputs = {
   repoMap: ReadonlyMap<string, Repo>
+  /** indexHiddenProjects over every repo row; repoMap keeps one row per id. */
+  hiddenProjects: HiddenProjects
   defaultHostId: ExecutionHostId
   pairedDeviceIdsByEnvironment: ReadonlyMap<string, string>
   tabsByWorktree: Record<string, Pick<TerminalTab, 'id'>[]> | null
-  ptyIdsByTabId: Record<string, string[]> | null
+  ptyIdsByTabId?: Record<string, string[]> | null
+  worktreeIdsWithLivePty?: ReadonlySet<string>
   browserTabsByWorktree?: Record<string, { id: string }[]> | null
   worktreeIdsWithLiveAgent: ReadonlySet<string>
   worktreeIdsWithStructuredChat?: ReadonlySet<string>
@@ -32,14 +39,16 @@ export type DesktopWorkspaceRowFactInputs = {
 export function buildDesktopWorkspaceRowFactReader(
   inputs: DesktopWorkspaceRowFactInputs
 ): WorkspaceRowFactReader<Worktree> {
+  const hostId = (worktree: Worktree): ExecutionHostId | null => {
+    const repo = inputs.repoMap.get(worktree.repoId)
+    return repo ? getWorktreeExecutionHostId(worktree, repo, inputs.defaultHostId) : null
+  }
   return {
-    isArchived: (worktree) => worktree.isArchived,
-    isFolderWorkspace: (worktree) => parseWorkspaceKey(worktree.id)?.type === 'folder',
+    isArchived: (worktree) => worktree.isArchived || isWorktreeRetiredByRemoval(worktree),
+    ...hiddenProjectRowFacts(inputs.hiddenProjects),
+    isFolderWorkspace: (worktree) => worktree.id.length > 7 && worktree.id.startsWith('folder:'),
     repoId: (worktree) => worktree.repoId,
-    hostId: (worktree) => {
-      const repo = inputs.repoMap.get(worktree.repoId)
-      return repo ? getWorktreeExecutionHostId(worktree, repo, inputs.defaultHostId) : null
-    },
+    hostId,
     isOtherClient: (worktree) =>
       isWorkspaceOwnedBySomeoneElse(worktree, inputs.pairedDeviceIdsByEnvironment),
     isDefaultBranch: (worktree) =>
@@ -56,7 +65,8 @@ export function buildDesktopWorkspaceRowFactReader(
         inputs.ptyIdsByTabId,
         inputs.browserTabsByWorktree,
         inputs.worktreeIdsWithLiveAgent,
-        inputs.worktreeIdsWithStructuredChat
+        inputs.worktreeIdsWithStructuredChat,
+        inputs.worktreeIdsWithLivePty
       )
   }
 }

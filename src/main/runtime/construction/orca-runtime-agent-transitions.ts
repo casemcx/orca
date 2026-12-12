@@ -1,22 +1,32 @@
-import { watchMovedWorkerResumeSessions } from '../rpc/methods/orchestration/worker/worker-resume-session-capture'
+import { watchHookRowsForCrews } from '../orchestration/crew/crew-changes'
+import type { PairedDeviceAccountLookup } from '../rpc/server/pairing/device-entry'
+import { worktreesUnderHomes } from '../../bots/bot-handed-workspaces'
+import { forgetPairedReads } from '../../bots/bot-paired-handed-agents'
+import type { SlackMirror } from '../../external-conversations/slack-mirror'
+import type { AdmittedMessage } from '../../native-chat/agent-session-wire/host/structured-agent-session-host-types'
+import { botChatTakingMail } from '../rpc/methods/bots-chats'
+import { watchMovedWorkerResumeSessions } from '../rpc/methods/orchestration/worker/follow-up/worker-resume-session-capture'
 import { AgentTransitionDetector } from '../../agent-hooks/observations/agent-transition-detector'
+import {
+  followAgentPhasesForBots,
+  followWorktreeLifecycleForBots
+} from '../../bots/bot-change-notices'
 import type { ConnectorCloud } from '../../connector-cloud/connector-cloud'
+import { botsCloudClient } from '../../connector-cloud/bots-cloud-client'
+import type { ConnectorCloudFeature } from '../../../shared/connectors/connector-cloud-contract'
+import { cloudTriggerPeopleSearch } from '../../automations/bot-trigger-people'
 import type { ExternalConversationSeam } from '../../external-conversations/external-conversation-seam'
 import { installExternalConversations } from '../../external-conversations/external-conversations-install'
-import { HEADLESS_RUNTIME_WINDOW_ID } from '../../../shared/runtime-session-contracts'
+import { HEADLESS_RUNTIME_WINDOW_ID } from '../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { parsePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
-import { parseWorkspaceKey } from '../../../shared/workspace-scope'
-import { getRepoIdFromWorktreeId } from '../../../shared/worktree/id'
-import { OrcaRuntimeWithWindowlessTerminalActivity } from '../sidebar-inputs/orca-runtime-windowless-terminal-activity'
+import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
+import { unrefTimer } from './orca-runtime-terminal-worker-restart-resume'
+import { OrcaRuntimeWithCursorTerminalAutoContinue } from './orca-runtime-cursor-terminal-auto-continue'
 import { getRuntimeDesktopSurface } from './runtime-desktop-surface'
-import type { AgentStatusStoreView } from '../sidebar-inputs/workspace-activity-facts-producer'
+import type { AgentStatusStoreView } from '../sidebar-inputs/workspace-facts/workspace-activity-facts-producer'
 import { subscribeHookStatusTitles } from '../terminal/layout/hook-status-title-subscription'
-import {
-  resolveTerminalWorkerDispatch,
-  TerminalWorkerTurnStops
-} from '../orchestration/workers/turn-stops/terminal-worker-turn-stops'
-import { TerminalWorkerApprovalHolds } from '../orchestration/workers/approvals/terminal-worker-approval-holds'
-import { readClaudeToolResult } from '../orchestration/workers/approvals/claude-tool-result-close'
+import { TerminalWorkerTurnStops } from '../orchestration/workers/turn-stops/terminal-worker-turn-stops'
+import { createRuntimeTerminalWorkerApprovals } from '../orchestration/workers/approvals/terminal-worker-approvals'
 import type { WorkerTerminalResourceRow } from '../orchestration/terminal-authority/release/worker-terminal-ownership'
 import { resolveStructuredWorkerIdentity } from '../orchestration/terminal-authority/structured-sessions/structured-worker-authority'
 import {
@@ -24,25 +34,31 @@ import {
   terminalPhaseInTurn
 } from '../orchestration/terminal-authority/release/worker-auto-release-activity'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
-import { ORCA_SIDEBAR_INPUTS_IS_MAIN } from '../../../shared/sidebar-inputs-switch'
+import { ORCA_SIDEBAR_INPUTS_IS_MAIN } from '../../../shared/sidebar-list/feed/sidebar-inputs-switch'
 import { WorktreeRowsChanges } from '../client/events/worktree-rows-change-events'
+import { readTerminalAgentWorkspaceLabels } from '../push/notifications/terminal-agent-workspace-labels'
+import { isOwnerFiled } from '../terminal/records/pty-audience'
 import {
   TerminalAgentPhonePush,
   type TerminalAgentWorkspaceLabels
 } from '../push/notifications/terminal-agent-phone-push'
-import { CursorTerminalAutoContinue } from '../terminal/input/cursor-terminal-auto-continue'
-
-function unrefTimer(run: () => void, delayMs: number): { cancel: () => void } {
-  const timer = setTimeout(run, delayMs)
-  timer.unref?.()
-  return { cancel: () => clearTimeout(timer) }
-}
+import { TerminalUsageLimit } from '../terminal/recovery/terminal-usage-limit'
 
 /** All hosts/builds own transition detection and windowless phone pushes. */
-export abstract class OrcaRuntimeWithAgentTransitions extends OrcaRuntimeWithWindowlessTerminalActivity {
+export abstract class OrcaRuntimeWithAgentTransitions extends OrcaRuntimeWithCursorTerminalAutoContinue {
   readonly agentTransitions = new AgentTransitionDetector({
     resolveTabWorktreeId: (tabId) => this.tabs.get(tabId)?.worktreeId,
     subscribeToPtyExit: (ptyId, listener) => this.subscribeToPtyExit(ptyId, listener),
+    now: Date.now
+  })
+  protected readonly terminalUsageLimit = new TerminalUsageLimit({
+    isSwitchingEnabled: () => this.store?.getSettings().automaticAccountSwitching === true,
+    adapters: () => this.getAutomaticSwitchRuntime().adapters,
+    paneMover: () => this.getAutomaticSwitchRuntime().paneMover,
+    hostLaunchHome: (provider) => this.resolveStructuredAgentAccountHome(provider, 'read'),
+    readHookRow: (paneKey) => this.agentTransitions.latestRow(paneKey),
+    phaseOf: (paneKey) => this.agentTransitions.phaseOf(paneKey),
+    readCooldowns: (provider) => this.getAutomaticSwitchRuntime().readCooldowns(provider),
     now: Date.now
   })
   private readonly terminalAgentPhonePush = new TerminalAgentPhonePush({
@@ -55,12 +71,17 @@ export abstract class OrcaRuntimeWithAgentTransitions extends OrcaRuntimeWithWin
     readWorkspaceLabels: (worktreeId, paneKey) =>
       this.readTerminalAgentWorkspaceLabels(worktreeId, paneKey),
     isWorkspaceMuted: (worktreeId) => this.isWorkspaceNotificationMuted(worktreeId),
+    readBotWorkspacePlace: (id, host) => this.readBotWorkspacePlace(id, host),
     readOrchestration: (paneKey) => this.getAgentStatusOrchestrationContextForPaneKey(paneKey),
-    readTerminalTitle: (paneKey) => this.getPtyRecordForPaneKey(paneKey)?.lastOscTitle ?? null,
+    readTerminalTitle: (paneKey) => {
+      const pty = this.getPtyRecordForPaneKey(paneKey)
+      return pty?.titleDisplayClear?.title ?? pty?.lastOscTitle ?? null
+    },
     readHookRow: (paneKey) => this.agentTransitions.latestRow(paneKey),
     translate: (key, fallback) =>
       getRuntimeDesktopSurface().translateNotification?.(key, fallback) ?? fallback,
     dispatch: (event) => this.mobileNotifications.dispatch(event),
+    onClientEvent: (listener, options) => this.onClientEvent(listener, options),
     setTimer: unrefTimer,
     now: Date.now
   })
@@ -69,75 +90,30 @@ export abstract class OrcaRuntimeWithAgentTransitions extends OrcaRuntimeWithWin
     getHandle: (paneKey: string) => this.getTerminalHandleForPaneKey(paneKey),
     getProcessIncarnation: (handle: string) => this.getTerminalProcessIncarnation(handle)
   }
-  /** Claude terminal workers' waiting PermissionRequest hooks, answerable by their coordinator. */
-  readonly terminalWorkerApprovals = new TerminalWorkerApprovalHolds({
-    ...this.workerTurnStopReportDeps,
-    resolveWorker: (paneKey) => {
-      const resolved = resolveTerminalWorkerDispatch(this.terminalWorkerResolution, paneKey)
-      // A remote attachment's coordinator answers at its Run home, which cannot reach this hook yet.
-      return resolved?.target.kind === 'local'
-        ? { db: resolved.db, handle: resolved.handle, dispatch: resolved.target.dispatch }
-        : null
-    },
-    canAnswerPane: (paneKey) => {
-      const pty = this.getPtyRecordForPaneKey(paneKey)
-      // Windows hooks print `{}` before they post; WSL and SSH relays answer for Claude.
-      return process.platform !== 'win32' && pty !== null && pty.connectionId === null && !pty.isWsl
-    },
-    processIncarnation: (handle) => this.getTerminalProcessIncarnation(handle),
-    readToolResult: (call) => readClaudeToolResult(call.transcriptPath, call.toolUseId),
-    readScreen: (paneKey) => {
-      const ptyId = this.getPtyRecordForPaneKey(paneKey)?.ptyId
-      return ptyId ? (this.readCaughtUpRuledScreen(ptyId)?.lines ?? null) : null
-    },
-    now: Date.now,
+  /** Terminal workers' waiting permission prompts, answerable by their coordinator. */
+  readonly terminalWorkerApprovals = createRuntimeTerminalWorkerApprovals({
+    workerTurnStopReportDeps: this.workerTurnStopReportDeps,
+    terminalWorkerResolution: this.terminalWorkerResolution,
+    getPtyRecordForPaneKey: (paneKey) => this.getPtyRecordForPaneKey(paneKey),
+    readCaughtUpRuledScreen: (ptyId) => this.readCurrentTrustedScreen(ptyId),
+    readAgentType: (paneKey) => this.agentTransitions.latestRow(paneKey)?.agentType,
+    isPaneWorking: (paneKey) => this.agentTransitions.phaseOf(paneKey) === 'working',
+    sendTerminal: (handle, action, options) => this.sendTerminal(handle, action, options),
     setTimer: unrefTimer
   })
   // The execution host observes its own panes, so local, SSH and paired-server workers are all seen.
-  private readonly terminalWorkerTurnStops = new TerminalWorkerTurnStops({
+  protected readonly terminalWorkerTurnStops = new TerminalWorkerTurnStops({
     ...this.workerTurnStopReportDeps,
     ...this.terminalWorkerResolution,
     readHookRow: (paneKey) => this.agentTransitions.latestRow(paneKey),
+    awaitLimitSwitch: (paneKey, stateStartedAt) =>
+      this.terminalUsageLimit.awaitLimitSwitch(paneKey, stateStartedAt),
+    classifyLimit: (row, now) => this.terminalUsageLimit.classifyLimit(row, now),
     setTimer: unrefTimer,
     readScreen: (handle) => this.readTerminal(handle, { screen: true, limit: 15 }),
     takeOpenApproval: (paneKey, dispatchId) =>
-      this.terminalWorkerApprovals.takeOpenApproval(paneKey, dispatchId)
-  })
-  private readonly cursorTerminalAutoContinue = new CursorTerminalAutoContinue({
-    isCursorPty: (ptyId) => {
-      const pty = this.ptysById.get(ptyId)
-      if (!pty || !pty.connected || this.isPtyStopRequested(ptyId)) {
-        return false
-      }
-      return (
-        pty.foregroundAgent === 'cursor' ||
-        (pty.foregroundAgent === null && pty.launchAgent === 'cursor')
-      )
-    },
-    getPtyGeneration: (ptyId) => this.getPtyLifecycleGeneration(ptyId),
-    readScreenLines: (ptyId) => this.readLiveTerminalScreenLines(ptyId),
-    getTerminalHandle: (ptyId) => {
-      try {
-        return this.getTerminalHandlesForPtyId(ptyId)[0] ?? null
-      } catch {
-        return null
-      }
-    },
-    readLastDrivingInputAt: (ptyId) => this.terminalRunFacts.readLastDrivingInputAt(ptyId),
-    sendContinuePrompt: async (handle, prompt) => {
-      await this.sendTerminalAgentPrompt(handle, prompt, {
-        inputKind: 'orchestration',
-        composerReady: true
-      })
-    },
-    now: Date.now,
-    setTimer: unrefTimer,
-    onExhausted: (ptyId, attempts) => {
-      console.warn('[cursor-auto-continue] stopped after consecutive failures', { ptyId, attempts })
-    },
-    onSendError: (ptyId, error) => {
-      console.warn('[cursor-auto-continue] continue prompt delivery failed', { ptyId, error })
-    }
+      this.terminalWorkerApprovals.takeOpenApproval(paneKey, dispatchId),
+    markApprovalReported: (approvalId) => this.terminalWorkerApprovals.markReported(approvalId)
   })
 
   private readonly externalConversations = installExternalConversations(this.store, this)
@@ -147,16 +123,63 @@ export abstract class OrcaRuntimeWithAgentTransitions extends OrcaRuntimeWithWin
     ? null
     : new WorktreeRowsChanges((event) => this.emitClientEvent(event))
 
+  protected override hasOpenApproval(paneKey?: string): boolean {
+    return this.terminalWorkerApprovals.hasOpenApproval(paneKey)
+  }
+
   protected onTitleAgentStatusChanged(): void {
     this.worktreeRowsChanges?.changed()
   }
 
-  /** The connector seam while `experimentalConnectors` is on; null refuses every connector call. */
+  /** The connector seam; null (no store) refuses every connector call. */
   getExternalConversationSeam(): ExternalConversationSeam | null {
     return this.externalConversations.current()
   }
 
+  /** A bot thread in this chat is no longer new: the owner opened the chat, or a run owns it. */
+  readonly markBotThreadSeen = this.externalConversations.threadSeen
+
+  /** The bot whose home a worktree is, or whose home it sits under (its agents work for that bot). */
+  private botOfWorkspace(worktreeId: string): string | null {
+    const homes = new Map<string, string>(
+      this.bots.list().map((bot) => [folderWorkspaceKey(bot.folderWorkspaceId), bot.id])
+    )
+    const home = homes.get(worktreeId)
+    if (home) {
+      return home
+    }
+    const handed = worktreesUnderHomes(this.store?.getAllWorkspaceLineage?.() ?? {}, [
+      ...homes.keys()
+    ])
+    for (const [homeKey, ids] of handed) {
+      if (ids.has(worktreeId)) {
+        return homes.get(homeKey) ?? null
+      }
+    }
+    return null
+  }
+
+  onChatMessageAdmitted(message: AdmittedMessage): void {
+    this.externalConversations.current()?.messageAdmitted(message)
+  }
+
+  /** Posts the owner's Orca-typed messages to their bot chats' Slack threads; null without a store. */
+  getSlackMirror(): SlackMirror | null {
+    return this.externalConversations.slackMirror()
+  }
+
+  /** A bot's new thread shows in its Activity without waiting for an agent to start. */
+  onConversationLinked(): void {
+    this.botChangeNotices.changed({ kinds: ['threads'] })
+  }
+
   private connectorCloud: ConnectorCloud | null = null
+
+  declare protected readonly getPairedDeviceAccountFn: PairedDeviceAccountLookup
+
+  /** The Orca account a paired device says it is signed in to; null when it named none. */
+  readonly pairedDeviceAccount: PairedDeviceAccountLookup = (...args) =>
+    this.getPairedDeviceAccountFn(...args)
 
   /** The desktop's link to the Orca Cloud connector; null in `orca serve` and in builds without cloud auth. */
   getConnectorCloud(): ConnectorCloud | null {
@@ -165,18 +188,76 @@ export abstract class OrcaRuntimeWithAgentTransitions extends OrcaRuntimeWithWin
 
   setConnectorCloud(cloud: ConnectorCloud | null): void {
     this.connectorCloud = cloud
+    this.automation.takesThreadReplies = () => cloud?.takesThreadReplies() ?? false
+    this.automation.placeRefs = () => cloud?.refResolver() ?? null
+    this.automation.triggerPeople = (bot) =>
+      cloud?.cloudFeatures()?.has('triggers.people' satisfies ConnectorCloudFeature)
+        ? cloudTriggerPeopleSearch(botsCloudClient(cloud), bot)
+        : null
+    const takes = (feature: ConnectorCloudFeature) => cloud?.cloudFeatures()?.has(feature) ?? false
+    this.automation.cloudTriggers = () => ({
+      own: takes('triggers.own'),
+      github2: takes('triggers.github2'),
+      workflows: takes('triggers.workflows'),
+      ciFinished: takes('triggers.ci_finished'),
+      except: takes('triggers.except'),
+      project: takes('triggers.project')
+    })
   }
 
-  constructor(...args: ConstructorParameters<typeof OrcaRuntimeWithWindowlessTerminalActivity>) {
+  constructor(...args: ConstructorParameters<typeof OrcaRuntimeWithCursorTerminalAutoContinue>) {
     super(...args)
-    this.agentTransitions.subscribe((change) => this.terminalAgentPhonePush.observe(change))
+    this.servedOrcaProfileId = args[2]?.servedOrcaProfileId ?? null
+    this.automation.botChat = (bot, id) => botChatTakingMail(this, bot, id)
+    // Subscribe before phone push and worker turn-stops so in-flight switches register synchronously.
+    this.agentTransitions.subscribe((change) => this.terminalUsageLimit.observe(change))
+    this.agentTransitions.subscribeHostLists((change) =>
+      this.terminalAgentPhonePush.observe(change)
+    )
+    followAgentPhasesForBots(this.agentTransitions, this.botChangeNotices, {
+      hasBots: () => this.bots.list().length > 0,
+      botOfWorkspace: (worktreeId) => this.botOfWorkspace(worktreeId),
+      botOfPane: (paneKey) => {
+        const index = this.botChatTreeIndex
+        const byPane = index?.botOfPane(paneKey)
+        if (byPane) {
+          return byPane
+        }
+        // A worker pane's Dispatch names its bot once the index has placed it.
+        const dispatchId = this.getAgentStatusOrchestrationContextForPaneKey(paneKey)?.dispatchId
+        return dispatchId ? (index?.botOfDispatch(dispatchId) ?? null) : null
+      },
+      groupRoomOf: (sessionId) => this.botSessions.groupRoomOf(sessionId)?.group.id ?? null,
+      workerPane: (paneKey) =>
+        this.getAgentStatusOrchestrationContextForPaneKey(paneKey) !== undefined,
+      readEveryBot: () => this.botChatTreeIndex?.readEveryBot() !== false
+    })
+    // A paired computer that comes back is asked again at once, not after its unreachable backoff.
+    this.orchestrationEnvironmentTransport?.onEnvironmentVerified?.((environmentId) =>
+      forgetPairedReads(this, environmentId)
+    )
+    followWorktreeLifecycleForBots(
+      (listener) => this.onWorktreeLifecycle(listener),
+      this.botChangeNotices,
+      (worktreeId) => {
+        const index = this.botChatTreeIndex
+        const find = () => this.botOfWorkspace(worktreeId) ?? index?.botOfWorktree(worktreeId)
+        // A bot the index has not read yet may own it: read those once; every bot re-reads if one can't be.
+        let botId = find()
+        if (!botId && index) {
+          if (!index.readEveryBot()) {
+            return { kinds: ['workers'] }
+          }
+          botId = find()
+        }
+        return botId ? { botIds: [botId], kinds: ['workers'] } : null
+      }
+    )
+    this.agentTransitions.subscribe((change) =>
+      this.terminalWorkerApprovals.observePaneChange(change)
+    )
     this.agentTransitions.subscribe((change) => this.terminalWorkerTurnStops.observe(change))
     this.agentTransitions.subscribe((change) => this.workerAutoReleaseActivity.observePane(change))
-    this.terminalRunFacts.onInput((ptyId, _now, inputKind) => {
-      if (inputKind === 'driving') {
-        this.cursorTerminalAutoContinue.observeUserInput(ptyId)
-      }
-    })
     const saveMovedWorkerSessions = watchMovedWorkerResumeSessions(
       this,
       () => this._orchestrationDb
@@ -188,35 +269,6 @@ export abstract class OrcaRuntimeWithAgentTransitions extends OrcaRuntimeWithWin
         console.warn('[orchestration] a worker conversation change was not saved', error)
       }
     })
-  }
-
-  override onPtyData(
-    ptyId: string,
-    data: string,
-    at: number,
-    sequenceChars?: number,
-    transformed?: boolean
-  ): number {
-    const prevLinesTotal = this.ptysById.get(ptyId)?.tailLinesTotal ?? 0
-    const seq = super.onPtyData(ptyId, data, at, sequenceChars, transformed)
-    const pty = this.ptysById.get(ptyId)
-    if (pty) {
-      const addedCount = Math.max(0, pty.tailLinesTotal - prevLinesTotal)
-      const newlyCompletedLines = addedCount > 0 ? pty.tailBuffer.slice(-addedCount) : []
-      this.cursorTerminalAutoContinue.observeOutput(
-        ptyId,
-        data,
-        newlyCompletedLines,
-        pty.tailPartialLine,
-        at
-      )
-    }
-    return seq
-  }
-
-  protected override disposePtyTitleTracker(ptyId: string): void {
-    this.cursorTerminalAutoContinue.forgetPty(ptyId)
-    super.disposePtyTitleTracker(ptyId)
   }
 
   /** Whether a worker's agent is in a turn now, working or waiting on the user; an automatic close never takes one. */
@@ -242,12 +294,17 @@ export abstract class OrcaRuntimeWithAgentTransitions extends OrcaRuntimeWithWin
   attachAgentStatusStore(store: AgentStatusStoreView): () => void {
     // Attach connector watches at hook-store startup, before any connector call.
     this.externalConversations.current()
+    // Before any row is read: each is filed under its terminal's workspace as it arrives.
+    store.setHookRowWorkspace?.((row) => this.hookRowWorkspace(row))
     const detachTransitions = this.agentTransitions.attach(store)
-    const detachCrew = store.subscribeStatusRowMutations(() =>
-      this.crewChanges.notify(new Set(['status', 'names']))
-    )
+    const detachCrew = watchHookRowsForCrews(store, this.crewChanges, this.crewStatusFreshness)
     this.crewChanges.notify(new Set(['status', 'names']))
-    const detachRows = store.subscribeStatusRowMutations(() => this.worktreeRowsChanges?.changed())
+    // The owner's paired devices hear of the owner's rows alone.
+    const detachRows = store.subscribeStatusRowMutations(({ before, after }) => {
+      if ([before, after].some((row) => row && isOwnerFiled(row.worktreeId))) {
+        this.worktreeRowsChanges?.changed()
+      }
+    })
     const subscribe = store.subscribeEnrichedStatus?.bind(store)
     const detachTitles = subscribe
       ? subscribeHookStatusTitles({ subscribeEnrichedStatus: subscribe }, this)
@@ -258,6 +315,7 @@ export abstract class OrcaRuntimeWithAgentTransitions extends OrcaRuntimeWithWin
       this.crewChanges.notify(new Set(['status', 'names']))
       detachTitles()
       detachTransitions()
+      store.setHookRowWorkspace?.(null)
     }
   }
 
@@ -265,29 +323,12 @@ export abstract class OrcaRuntimeWithAgentTransitions extends OrcaRuntimeWithWin
     worktreeId: string,
     paneKey: string
   ): TerminalAgentWorkspaceLabels {
-    const store = this.store
     const tabId = parsePaneKey(paneKey)?.tabId
     const fallback =
       (tabId ? this.tabs.get(tabId)?.title?.trim() : undefined) ||
       this.agentTransitions.latestRow(paneKey)?.agentType ||
       'workspace'
-    const scope = parseWorkspaceKey(worktreeId)
-    if (scope?.type === 'folder') {
-      const folder = store?.getFolderWorkspaces?.().find((f) => f.id === scope.folderWorkspaceId)
-      const group = folder
-        ? store?.getProjectGroups?.().find((item) => item.id === folder.projectGroupId)
-        : undefined
-      return { repoLabel: group?.name, worktreeLabel: folder?.name || fallback }
-    }
-    const id = scope?.type === 'worktree' ? scope.worktreeId : worktreeId
-    // Catalog changes empty the listing cache; persisted metadata remains available.
-    const listed = this.resolvedWorktrees.peek()?.worktrees.find((item) => item.id === id)
-    const meta = listed ? undefined : store?.getWorktreeMeta(id)
-    const repoId = listed?.repoId ?? (meta ? getRepoIdFromWorktreeId(id) : undefined)
-    const repo = repoId ? store?.getRepo(repoId) : undefined
-    return {
-      repoLabel: repo?.displayName,
-      worktreeLabel: listed?.displayName || listed?.branch || meta?.displayName || fallback
-    }
+    const listed = this.resolvedWorktrees.peek()?.worktrees
+    return readTerminalAgentWorkspaceLabels(this.store, listed, worktreeId, fallback)
   }
 }

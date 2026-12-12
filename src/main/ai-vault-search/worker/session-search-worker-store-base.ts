@@ -1,7 +1,7 @@
 import {
   createAiVaultScanCancelledError,
   abandonRemoteSessionScanOnCancel
-} from '../../ai-vault/ai-vault-scan-cancellation'
+} from '../../ai-vault/scan-lifecycle/ai-vault-scan-cancellation'
 import {
   SessionSearchWorkerClient,
   SessionSearchOperationError
@@ -150,6 +150,25 @@ export class SessionSearchWorkerStoreBase extends SessionSearchCursorSnapshot {
   removeFile(path: string): void {
     if (this.acceptingReads) {
       void this.send({ op: 'remove', path })
+    }
+  }
+  async updateSessionCwds(
+    updates: readonly (readonly [path: string, cwd: string])[]
+  ): Promise<boolean> {
+    if (updates.length === 0) {
+      return true
+    }
+    if (!this.acceptingReads) {
+      return false
+    }
+    try {
+      const response = await this.send({
+        op: 'updateCwds',
+        updates: updates.map(([path, cwd]) => [path, cwd])
+      })
+      return response.accepted === true && response.failure === undefined
+    } catch {
+      return false
     }
   }
   async purgeOlderThan(cutoff: number | null, signal?: AbortSignal): Promise<void> {

@@ -1,5 +1,4 @@
-import { windowsLongPathGitArgs } from '../../../../shared/windows-long-path-git-args'
-import { checkoutWorkersGitArgs } from '../../command-runner/checkout-workers-git-args'
+import { checkoutWorkersGitArgs } from './checkout-workers-git-args'
 import type { AddWorktreeOptions } from '../worktree-operation-options'
 import { gitExecOptions, resolveWorktreeAddTimeoutMs } from '../worktree-operation-options'
 import {
@@ -12,12 +11,13 @@ import { bumpWorktreeScanGeneration as notifyPreparedWorktreeMutation } from '..
 import type { WorktreePreparationOperation } from './worktree-preparation-operation'
 import { gitExecFileAsync } from '../../command-runner/git-exec-file'
 import { runWithGitReadCacheInvalidation } from '../../source-control/git-read-cache-invalidation'
-import { invalidateWslLinkedWorktreeGitRouting } from '../../command-runner/wsl-linked-worktree-git-routing'
+import { invalidateWslLinkedWorktreeGitRouting } from '../../command-runner/host-routing/wsl-linked-worktree-git-routing'
 import {
   unlockWorktreePreparationAtPath,
   verifyWorktreePreparationLock,
   verifyWorktreePreparationLockAtPath
 } from './worktree-preparation-lock'
+import { unlinkPreparationOwnershipMarker } from './worktree-preparation-ownership-marker'
 import type { FinalizedPreparedWorktree } from './worktree-create-preparation'
 
 export async function performPreparedWorktreeFinalization(
@@ -88,12 +88,11 @@ export async function performPreparedWorktreeFinalization(
         await gitExecFileAsync(
           [
             ...(await checkoutWorkersGitArgs(preparedPath, finalizeGitOptions)),
-            ...windowsLongPathGitArgs(preparedPath),
             'reset',
             '--hard',
             targetHead
           ],
-          gitExecOptions(preparedPath, finalizeGitOptions)
+          { ...gitExecOptions(preparedPath, finalizeGitOptions), admissionClass: 'checkout' }
         )
       }
 
@@ -101,41 +100,24 @@ export async function performPreparedWorktreeFinalization(
         try {
           await verifyOwnership()
           // Git >= 2.25 needs two force flags to move a locked preparation without losing its lock reason.
-          await gitExecFileAsync(
-            [
-              ...windowsLongPathGitArgs(repoPath),
-              'worktree',
-              'move',
-              '-f',
-              '-f',
-              preparedPath,
-              worktreePath
-            ],
-            {
-              ...gitExecOptions(repoPath, finalizeGitOptions),
-              observeChildTermination: (terminated, writes) => {
-                if (writes) {
-                  captured.targetWriter = true
-                }
-                finalizeGitOptions.observeChildTermination?.(terminated, writes)
+          await gitExecFileAsync(['worktree', 'move', '-f', '-f', preparedPath, worktreePath], {
+            ...gitExecOptions(repoPath, finalizeGitOptions),
+            observeChildTermination: (terminated, writes) => {
+              if (writes) {
+                captured.targetWriter = true
               }
+              finalizeGitOptions.observeChildTermination?.(terminated, writes)
             }
-          )
+          })
         } finally {
           // The move rewrites both `.git` markers, and a failure can have rewritten one.
           invalidateWslLinkedWorktreeGitRouting(preparedPath)
           invalidateWslLinkedWorktreeGitRouting(worktreePath)
         }
+        await unlinkPreparationOwnershipMarker(preparedPath, expectedLockReason, finalizeGitOptions)
         await verifyOwnership()
         await gitExecFileAsync(
-          [
-            ...windowsLongPathGitArgs(worktreePath),
-            'checkout',
-            '--no-track',
-            '-b',
-            branch,
-            targetHead
-          ],
+          ['checkout', '--no-track', '-b', branch, targetHead],
           gitExecOptions(worktreePath, finalizeGitOptions)
         )
         await verifyOwnership()
@@ -165,6 +147,7 @@ export async function performPreparedWorktreeFinalization(
       }
       // Advisory refresh may settle after finalization; it does not determine checkout contents.
       const localBaseRefRefresh = await baseContext.pendingLocalBaseRefRefresh
+      baseContext.updateCheckedOutLocalBase?.()
       return {
         preparedHeadReset,
         ...(localBaseRefRefresh ? { localBaseRefRefresh } : {}),

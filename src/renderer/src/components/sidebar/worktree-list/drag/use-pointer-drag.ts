@@ -8,7 +8,6 @@ import {
   isSidebarPointerDragBlocked,
   setSidebarPointerDragDocumentStyles
 } from './worktree-sidebar-pointer-drag-dom'
-import { getWorktreeSidebarDragRectsForGroup } from './worktree-sidebar-drag-autoscroll'
 import { getWorktreeSidebarDragGrab } from './worktree-sidebar-drag-geometry'
 import { NOOP_WORKSPACE_BOARD_DRAG_PREVIEW_CALLBACK } from './drop-commit-context'
 import type {
@@ -174,12 +173,13 @@ export function useWorktreePointerDrag(args: {
       if (!sourceGroupKey || !container) {
         return
       }
-      const rects = getWorktreeSidebarDragRectsForGroup(container, sourceGroupKey)
+      const worktreeKey = getWorktreeHostIdentity(worktree)
+      const rects = session.getRects(sourceGroupKey, [], worktreeKey)
       const canPreviewWorkspaceBoardOnDrag =
         !workspaceBoardOpen &&
         onWorkspaceBoardDragPreviewStart !== NOOP_WORKSPACE_BOARD_DRAG_PREVIEW_CALLBACK
       if (
-        rects.length <= 1 &&
+        !session.hasSidebarDropTarget(sourceGroupKey) &&
         !hasWorkspaceKanbanSidebarDropBoard() &&
         !canPreviewWorkspaceBoardOnDrag
       ) {
@@ -196,17 +196,21 @@ export function useWorktreePointerDrag(args: {
       const reorderDraggedKeys = uniqueDraggedKeys(reorderDraggedCopies)
       const reorderUnitDraggedKeys = session.getReorderUnitDraggedKeys(
         sourceGroupKey,
-        reorderDraggedKeys
+        reorderDraggedKeys,
+        worktreeKey
       )
       worktreePointerDragRef.current = {
         pointerId: event.pointerId,
+        pointerType: event.pointerType,
+        aliasedPointerId: null,
+        ignoredPenPointerIds: new Set(),
         sourceRow,
         startX: event.clientX,
         startY: event.clientY,
         currentX: event.clientX,
         currentY: event.clientY,
         worktreeId,
-        worktreeKey: getWorktreeHostIdentity(worktree),
+        worktreeKey,
         draggedIds,
         pickedCopies: draggedCopies,
         draggedCopies: reorderDraggedCopies,

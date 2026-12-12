@@ -1,11 +1,11 @@
 import type { TerminalPaneLayoutNode } from '../../../../../shared/workspace-layout/terminal-tab-types'
 import type { PaneManagerHost } from '../pane-manager-host'
 import { movePanesToMatchTree } from './pane-tree-match-moves'
-import { applyDividerStyles, disposeDivider } from './pane-divider'
+import { disposeDivider } from './pane-divider'
 import { findPaneChildren } from './pane-tree-equalization'
 import { refitPanesUnder } from './pane-tree-ops'
 import { readSplitRatio } from './pane-split-ratio'
-import { SPLIT_RATIO_TOLERANCE } from '../../../../../shared/workspace-layout/terminal-pane-tree'
+import { SPLIT_RATIO_TOLERANCE } from '../../../../../shared/workspace-layout/terminal-topology/terminal-pane-tree'
 
 type GeometryWrite = {
   split: HTMLElement
@@ -115,7 +115,6 @@ export function applyPaneLayoutGeometry(
       write.second.style.flex = `${1 - write.ratio} 1 0%`
     }
   }
-  applyDividerStyles(host.root, host.getStyleOptions())
   for (const write of writes) {
     refitPanesUnder(write.split, host.panes)
   }

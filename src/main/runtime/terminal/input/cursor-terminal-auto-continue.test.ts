@@ -145,7 +145,8 @@ describe('cursor terminal auto-continue', () => {
       expect(h.sent).toHaveLength(attempt)
       expect(h.sent.at(-1)).toEqual({
         handle: 'term-1',
-        prompt: 'Continue where you left off.'
+        prompt:
+          'Continue where you left off. Retry with the same models you were using, including for subagents.'
       })
     }
 

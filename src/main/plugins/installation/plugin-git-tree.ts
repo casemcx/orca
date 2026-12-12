@@ -1,11 +1,12 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { mapWithConcurrencyUntilFailure } from '../../../shared/concurrency/map-with-concurrency'
 import { pluginGitTreeArgs } from '../../../shared/plugins/installation/plugin-git-arguments'
 import {
   isPluginRepositoryPath,
   pluginRelativePathError
 } from '../../../shared/plugins/installation/plugin-path-safety'
-import { MAX_PLUGIN_FILES, MAX_PLUGIN_TOTAL_BYTES } from '../plugin-content-hash'
+import { MAX_PLUGIN_FILES, MAX_PLUGIN_TOTAL_BYTES } from '../artifacts/plugin-content-hash'
 
 const MAX_PATH_BYTES = 1024
 const MAX_PATH_DEPTH = 64
@@ -164,6 +165,7 @@ export async function materializePluginGitTree(input: {
       })
     : Buffer.alloc(0)
   const blobs = readPluginGitBatchBlobs(data, entries)
+  const filesToWrite: { target: string; bytes: Buffer; mode: number }[] = []
   for (const entry of entries) {
     const target = join(input.destination, ...entry.path.split('/'))
     if (entry.kind === 'tree') {
@@ -174,6 +176,10 @@ export async function materializePluginGitTree(input: {
     if (!bytes || bytes.length !== entry.size) {
       throw new Error('missing plugin Git blob')
     }
-    await writeFile(target, bytes, { flag: 'wx', mode: entry.executable ? 0o755 : 0o644 })
+    filesToWrite.push({ target, bytes, mode: entry.executable ? 0o755 : 0o644 })
   }
+  // Wait for active writes before a failed install removes staging.
+  await mapWithConcurrencyUntilFailure(filesToWrite, 4, ({ target, bytes, mode }) =>
+    writeFile(target, bytes, { flag: 'wx', mode })
+  )
 }

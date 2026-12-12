@@ -1,5 +1,5 @@
 // Validate blob contents before commit; install only advertised kinds after durable commit.
-import { servesWslMovedPaneHistory } from '../../../orcad/orcad-migration-wsl-destination'
+import { servesWslMovedPaneHistory } from '../../../orcad/migration/orcad-migration-wsl-destination'
 import { readFileSync, rmSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { OrcadMigrationBlobKind } from '../../../../shared/orcad-migration/orcad-migration-blob-transfer'
@@ -99,7 +99,6 @@ export function installOrcadMigrationReceivedBlobs(install: OrcadMigrationBlobIn
   for (const installKind of [
     installTerminalRestoreHints,
     installShellHistory,
-    installTerminalHistory,
     removeImportedAutomationRunHistory
   ]) {
     try {
@@ -124,12 +123,15 @@ function removeImportedAutomationRunHistory(install: OrcadMigrationBlobInstall):
   )
 }
 
-function installTerminalHistory(install: OrcadMigrationBlobInstall): void {
+/** A failure keeps the blob for the next install; callers serialize these so two never race on one blob. */
+export async function installOrcadMigrationReceivedTerminalHistory(
+  install: OrcadMigrationBlobInstall
+): Promise<void> {
   // Only a WSL host advertises terminal history, so no other destination should hold any.
   if (!servesWslMovedPaneHistory()) {
     return
   }
-  installOrcadMigrationTerminalHistory({
+  await installOrcadMigrationTerminalHistory({
     migration: install.migration,
     root: install.root,
     historyRoot: install.terminalHistoryRoot,
