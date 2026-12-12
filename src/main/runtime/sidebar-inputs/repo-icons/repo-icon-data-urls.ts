@@ -1,5 +1,9 @@
 import { createHash } from 'node:crypto'
-import type { RepoIcon } from '../../../../shared/repository/appearance/repo-icon'
+import {
+  isGitHubDefaultIdenticon,
+  type RepoIcon
+} from '../../../../shared/repository/appearance/repo-icon'
+import { readRasterImageDimensions } from '../../../../shared/file-preview/raster-image-dimensions'
 import type { Repo } from '../../../../shared/repository/repo-types'
 import {
   MAX_REPO_ICON_DATA_URL_BYTES,
@@ -132,6 +136,12 @@ export class RepoIconDataUrls {
     const image = remote ? await this.fetchLimited(icon.src) : decodeDataUrl(icon.src)
     if (!image) {
       return null
+    }
+    if (icon.source === 'github') {
+      const dimensions = readRasterImageDimensions(image.bytes)
+      if (!dimensions || isGitHubDefaultIdenticon(dimensions.width, dimensions.height)) {
+        return null
+      }
     }
     return iconDataUrl(
       image,

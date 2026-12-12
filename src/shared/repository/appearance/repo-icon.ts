@@ -55,6 +55,11 @@ export function githubAvatarIcon(slug: GitHubAvatarSlug): RepoIcon {
   }
 }
 
+// Generated identicons ignore ?size=64 and stay 420px; resized avatars do not.
+export function isGitHubDefaultIdenticon(width: number, height: number): boolean {
+  return width === 420 && height === 420
+}
+
 function normalizeGitHubAvatarHost(rawHost?: string): string {
   const candidate = rawHost?.trim().toLowerCase() || 'github.com'
   try {

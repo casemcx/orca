@@ -23,7 +23,10 @@ import {
   Wrench,
   type LucideIcon
 } from 'lucide-react'
-import type { RepoIcon } from '../../../../shared/repository/appearance/repo-icon'
+import {
+  isGitHubDefaultIdenticon,
+  type RepoIcon
+} from '../../../../shared/repository/appearance/repo-icon'
 import { cn } from '@/lib/class-names'
 import { softMarkColors } from '../../../../shared/repository/appearance/repo-badge-color'
 import { monogramFontScale } from '../../../../shared/repository/appearance/repo-monogram'
@@ -145,10 +148,15 @@ export function RepoIconGlyph({
   color?: string
 }): React.JSX.Element {
   const imageSrc = repoIcon?.type === 'image' ? repoIcon.src : null
+  const githubImage = repoIcon?.type === 'image' && repoIcon.source === 'github'
   // Private GHES avatars may require cookies; track failed URLs without hiding later replacement icons.
   const [failedImageSrc, setFailedImageSrc] = React.useState<string | null>(null)
+  const [identiconSrc, setIdenticonSrc] = React.useState<string | null>(null)
+  const [shownImageSrc, setShownImageSrc] = React.useState<string | null>(null)
+  const imageUsable = imageSrc !== null && failedImageSrc !== imageSrc && identiconSrc !== imageSrc
+  const showBitmap = imageUsable && (!githubImage || shownImageSrc === imageSrc)
 
-  if (imageSrc !== null && failedImageSrc !== imageSrc) {
+  if (showBitmap && imageSrc) {
     return (
       <span className={cn('inline-flex items-center justify-center overflow-hidden', className)}>
         <img
@@ -210,6 +218,22 @@ export function RepoIconGlyph({
         className: iconClassName,
         style: color ? { color } : undefined
       })}
+      {imageUsable && githubImage && imageSrc ? (
+        <img
+          src={imageSrc}
+          alt=""
+          className="hidden"
+          onError={() => setFailedImageSrc(imageSrc)}
+          onLoad={(event) => {
+            const { naturalWidth, naturalHeight } = event.currentTarget
+            if (isGitHubDefaultIdenticon(naturalWidth, naturalHeight)) {
+              setIdenticonSrc(imageSrc)
+            } else if (naturalWidth > 0 && naturalHeight > 0) {
+              setShownImageSrc(imageSrc)
+            }
+          }}
+        />
+      ) : null}
     </span>
   )
 }
