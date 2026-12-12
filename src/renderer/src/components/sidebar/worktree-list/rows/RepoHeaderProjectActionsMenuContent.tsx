@@ -2,7 +2,6 @@ import React from 'react'
 import {
   CircleX,
   Eye,
-  EyeOff,
   FolderInput,
   FolderTree,
   // `Shapes` is lucide-react's own export name; exempted in config/oxlint-anti-slop.json.
@@ -33,7 +32,6 @@ import {
   effectiveExternalWorktreeVisibility,
   isLegacyRepoForExternalWorktreeVisibility
 } from '../../../../../../shared/worktree/visibility/external-worktree-visibility'
-import { setProjectHidden } from '../../hidden-projects/set-project-hidden'
 import { stopRepoHeaderMenuEvent } from './header-event-guards'
 import type { RepoHeaderProjectActions } from './repo-header-project-actions'
 
@@ -60,14 +58,10 @@ function getWorktreeVisibilityMenuLabel(
 
 export function RepoHeaderProjectActionsMenuContent({
   repo,
-  hostRepos,
-  label,
   projectGroups,
   actions
 }: {
   repo: Repo
-  hostRepos?: ReadonlyMap<string, Repo>
-  label: string
   projectGroups: readonly ProjectGroup[]
   actions: RepoHeaderProjectActions
 }): React.JSX.Element {
@@ -133,14 +127,6 @@ export function RepoHeaderProjectActionsMenuContent({
       ) : null}
       <WslMoveProjectMenuItem repo={repo} />
       <DropdownMenuSeparator />
-      <DropdownMenuItem
-        onSelect={() =>
-          void setProjectHidden(hostRepos ? [...hostRepos.values()] : [repo], true, label)
-        }
-      >
-        <EyeOff className="size-3.5" />
-        {t('sidebar.hiddenProjects.hideFromSidebar', 'Hide from Sidebar')}
-      </DropdownMenuItem>
       <DropdownMenuItem variant="destructive" onSelect={() => actions.onRemoveProject(repo)}>
         <Trash2 className="size-3.5" />
         {t('auto.components.sidebar.WorktreeList.c83968f87f', 'Remove Project')}

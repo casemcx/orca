@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import React, { useState } from 'react'
 import { useRepoSshGate } from '@/lib/workspace/catalog/use-repo-ssh-gate'
-import { Ellipsis, Plus } from 'lucide-react'
+import { Ellipsis, EyeOff, Plus } from 'lucide-react'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
 import { Button } from '@/components/ui/button'
@@ -13,6 +13,7 @@ import type {
   Repo,
   WorktreeVisibilityDefaults
 } from '../../../../../../shared/repository/repo-types'
+import { setProjectHidden } from '../../hidden-projects/set-project-hidden'
 import { REPO_HEADER_ACTION_BUTTON_CLASS } from './repo-header-action-button-class'
 import { getRepoHeaderCreateState } from './repo-header-create-state'
 import {
@@ -43,14 +44,11 @@ export type RepoHeaderProjectActions = {
 // Memoized: the sidebar re-renders every header row when the active workspace changes.
 export const RepoHeaderProjectActionsMenu = React.memo(function RepoHeaderProjectActionsMenu({
   repo,
-  hostRepos,
   label,
   projectGroups,
   actions
 }: {
   repo: Repo
-  /** A header spanning hosts: every copy it shows, which Hide hides together. */
-  hostRepos?: ReadonlyMap<string, Repo>
   label: string
   projectGroups: readonly ProjectGroup[]
   actions: RepoHeaderProjectActions
@@ -92,14 +90,57 @@ export const RepoHeaderProjectActionsMenu = React.memo(function RepoHeaderProjec
         <React.Suspense fallback={null}>
           <LazyRepoHeaderProjectActionsMenuContent
             repo={repo}
-            hostRepos={hostRepos}
-            label={label}
             projectGroups={projectGroups}
             actions={actions}
           />
         </React.Suspense>
       ) : null}
     </DropdownMenu>
+  )
+})
+
+/** Outside the ⋯ menu: hiding a project is frequent enough to sit next to the header's other actions. */
+export const RepoHeaderHideProjectButton = React.memo(function RepoHeaderHideProjectButton({
+  repo,
+  hostRepos,
+  label
+}: {
+  repo: Repo
+  /** A header spanning hosts: every copy it shows, which Hide hides together. */
+  hostRepos?: ReadonlyMap<string, Repo>
+  label: string
+}): React.JSX.Element {
+  const t = useTranslate()
+  // Memoized: subscribe so a language change still repaints its labels.
+  useTranslation()
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          className={REPO_HEADER_ACTION_BUTTON_CLASS}
+          data-repo-header-action=""
+          aria-label={t(
+            'sidebar.hiddenProjects.settingsToggleLabel',
+            'Hide {{name}} from the sidebar',
+            { name: label }
+          )}
+          onKeyDown={stopRepoHeaderKeyboardToggle}
+          onPointerDown={handleRepoHeaderActionPointerDown}
+          onClick={(event) => {
+            event.stopPropagation()
+            void setProjectHidden(hostRepos ? [...hostRepos.values()] : [repo], true, label)
+          }}
+        >
+          <EyeOff className="size-3.5" />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" sideOffset={6}>
+        {t('sidebar.hiddenProjects.hideFromSidebar', 'Hide from Sidebar')}
+      </TooltipContent>
+    </Tooltip>
   )
 })
 

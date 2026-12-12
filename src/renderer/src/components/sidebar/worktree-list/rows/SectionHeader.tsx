@@ -41,6 +41,7 @@ import {
 } from './project-group-header-actions'
 import {
   RepoHeaderCreateWorkspaceButton,
+  RepoHeaderHideProjectButton,
   RepoHeaderProjectActionsMenu
 } from './repo-header-project-actions'
 import { shouldIgnoreRepoHeaderToggle, toggleSectionHeaderCollapse } from './header-event-guards'
@@ -364,9 +365,16 @@ export function renderWorktreeSectionHeaderRow(
               ) : null}
 
               {row.repo && ctx.groupBy === 'repo' ? (
-                <RepoHeaderProjectActionsMenu
+                <RepoHeaderHideProjectButton
                   repo={row.repo}
                   hostRepos={row.hostRepos}
+                  label={label}
+                />
+              ) : null}
+
+              {row.repo && ctx.groupBy === 'repo' ? (
+                <RepoHeaderProjectActionsMenu
+                  repo={row.repo}
                   label={label}
                   projectGroups={ctx.projectGroups}
                   actions={ctx.projectActions}
