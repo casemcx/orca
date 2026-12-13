@@ -37,6 +37,7 @@ import type { PersistedState } from '../../../../shared/orca-profiles/persisted-
 import type { PreparedLoadedTerminalSettings } from './prepare-loaded-terminal-settings'
 import type { PreparedLoadedProfileSettings } from './prepare-loaded-profile-settings'
 import { normalizeLoadedGlobalSettings } from './normalize-loaded-global-settings'
+import { migrateSourceControlViewModeToTree } from './source-control-view-mode-migration'
 import { normalizeLoadedUiState } from './normalize-loaded-ui-state'
 import { recordWslDriveLegacyGitProjects } from '../../../wsl/filesystem/wsl-drive-legacy-git-projects'
 import {
@@ -56,6 +57,10 @@ export function normalizeLoadedProfileState(
 ): PersistedState {
   const { defaults, migratedExternalVisibility, osc52ClipboardNoticePending } = terminal
   const { normalizedOnboarding, normalizedProjectGroups, loadedCompactWorktreeCards } = profile
+  const sourceControlViewMode = migrateSourceControlViewModeToTree(parsed.settings)
+  if (sourceControlViewMode.needsSave) {
+    markNeedsSave()
+  }
   const projectCatalog = normalizeLoadedProjectCatalog(parsed, markNeedsSave)
   // Normalize local first; host partitions drop global fields already owned here.
   const workspaceSession = normalizeLoadedLocalSession(parsed, defaults, markNeedsSave)
@@ -168,7 +173,7 @@ export function normalizeLoadedProfileState(
     crossStoreLineageByChildKey: normalizeCrossStoreLineageByChildKey(
       parsed.crossStoreLineageByChildKey
     ),
-    settings: normalizeLoadedGlobalSettings(parsed, terminal, profile),
+    settings: normalizeLoadedGlobalSettings(parsed, terminal, profile, sourceControlViewMode.mode),
     ui: normalizeLoadedUiState(
       parsed,
       defaults,

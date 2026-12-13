@@ -36,6 +36,7 @@ import { normalizeMachineName } from '../../../../shared/remote-runtime/host-met
 import { normalizeWorkspaceCleanupRules } from '../../../../shared/workspace-cleanup/workspace-cleanup-policy'
 import { replaceRetiredSpeechModelId } from '../../../speech/model-catalog'
 import type { PersistedState } from '../../../../shared/orca-profiles/persisted-state-types'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import type { VoiceSettings } from '../../../../shared/speech/speech-types'
 import { dictationShortcutModeSettings } from '../../../../shared/speech/dictation/dictation-shortcut-mode'
 import type { PreparedLoadedTerminalSettings } from './prepare-loaded-terminal-settings'
@@ -50,7 +51,8 @@ import { normalizeWorkspaceDirHistory } from '../../../../shared/worktree/paths/
 export function normalizeLoadedGlobalSettings(
   parsed: PersistedState,
   terminal: PreparedLoadedTerminalSettings,
-  profile: PreparedLoadedProfileSettings
+  profile: PreparedLoadedProfileSettings,
+  sourceControlViewMode: GlobalSettings['sourceControlViewMode']
 ): PersistedState['settings'] {
   const {
     defaults,
@@ -163,6 +165,8 @@ export function normalizeLoadedGlobalSettings(
     ...migratedTerminalTuiScrollSensitivity.settings,
     experimentalActivity: migratedExperimentalActivity,
     experimentalActivityDefaultedOffForAllUsers: true,
+    sourceControlViewMode,
+    sourceControlViewModeDefaultedToTree: true,
     agentsSidebarMigratedFromExperimental:
       parsed.settings?.agentsSidebarMigratedFromExperimental === true ||
       migratedExperimentalActivity,
