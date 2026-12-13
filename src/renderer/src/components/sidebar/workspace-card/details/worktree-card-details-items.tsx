@@ -19,7 +19,8 @@ const EMPTY_ATTACHMENTS: readonly WorkspaceAttachment[] = []
  *  Why an element, not a component: hover triggers merge their props onto this exact div. */
 export function renderWorktreeCardIndicators(
   card: WorktreeCardController,
-  hasHoverDetails = false
+  hasHoverDetails = false,
+  includePorts = true
 ): React.ReactElement | null {
   const {
     worktree,
@@ -32,7 +33,7 @@ export function renderWorktreeCardIndicators(
     compactLine
   } = card
   // A bot's worker line has no room for ports or branch/PR marks; its hover card lists them.
-  const hasPorts = card.hasPorts && !compactLine
+  const hasPorts = card.hasPorts && !compactLine && includePorts
   if (!hasDetails && !hasPorts) {
     return null
   }

@@ -86,7 +86,8 @@ export type WorkspaceCardFacts = {
   /** `bot`: a bot made or owns this workspace. */
   provenance: { automation: boolean; cli: boolean; bot: boolean }
   ports: { count: number }
-  agents?: { count: number }
+  /** `roots`: conversations that are not another row's child, i.e. what the mark stack folds. */
+  agents?: { count: number; roots?: number }
   lineage: { childCount: number; collapsed: boolean; toggleable: boolean }
   place: {
     isActive: boolean

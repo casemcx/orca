@@ -5,6 +5,8 @@ import type {
   WorkspaceCardShowOptions
 } from '../../../../../../shared/workspace-cards/workspace-card-facts'
 import type { WorktreeCardController } from '../controller/use-worktree-card-controller'
+import type { DashboardAgentRow } from '@/components/dashboard/rows/dashboard-agent-row'
+import { buildAgentRowLineageTree } from '@/components/dashboard/rows/agent-row-lineage-model'
 
 const showOptionsCache = new WeakMap<readonly WorktreeCardProperty[], WorkspaceCardShowOptions>()
 
@@ -33,6 +35,19 @@ function showOptions(cardProps: readonly WorktreeCardProperty[]): WorkspaceCardS
   }
   showOptionsCache.set(cardProps, show)
   return show
+}
+
+// Why cached: rows come from a shared selector, so each distinct list is walked once however many cards read it.
+const agentRootCountCache = new WeakMap<readonly DashboardAgentRow[], number>()
+
+function agentRootCount(rows: readonly DashboardAgentRow[]): number {
+  const cached = agentRootCountCache.get(rows)
+  if (cached !== undefined) {
+    return cached
+  }
+  const count = buildAgentRowLineageTree(rows).rootRows.length
+  agentRootCountCache.set(rows, count)
+  return count
 }
 
 /** Projects the card controller into the documented fact model a template reads. */
@@ -118,7 +133,7 @@ export function buildWorkspaceCardFacts(card: WorktreeCardController): Workspace
       bot: Boolean(card.metaBot)
     },
     ports: { count: card.workspacePorts.length },
-    agents: { count: card.inlineAgentRows.length },
+    agents: { count: card.inlineAgentRows.length, roots: agentRootCount(card.inlineAgentRows) },
     lineage: {
       childCount: card.lineageChildCount,
       collapsed: card.lineageCollapsed,

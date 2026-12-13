@@ -3,6 +3,7 @@ import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import type { WorktreeCardController } from '../controller/use-worktree-card-controller'
 import WorktreeCardAgents from '../activity/WorktreeCardAgents'
 import { WorktreeCardAgentMarkStack } from '../activity/WorktreeCardAgentMarkStack'
+import { WorktreeCardPortsTrigger } from '../details/WorktreeCardPorts'
 import { WorktreeCardLineAgents } from '../activity/worktree-card-line-agents'
 import { WorktreeCardLineAgentMore } from '../activity/worktree-card-line-agent-more'
 import {
@@ -118,8 +119,18 @@ export const CARD_ACTIVITY_PARTS = {
       onToggle={card.onLineageToggle}
     />
   )),
-  Indicators: part(['hover', 'hasHoverDetails'], (props, _children, card) => {
-    const content = renderWorktreeCardIndicators(card, props.hasHoverDetails === true)
+  // Beside the branch label, where the template puts it; a bot's worker line never has room for it.
+  Ports: part([], (_props, _children, card) =>
+    card.hasPorts && !card.compactLine ? (
+      <WorktreeCardPortsTrigger ports={card.workspacePorts} />
+    ) : null
+  ),
+  Indicators: part(['hover', 'hasHoverDetails', 'ports'], (props, _children, card) => {
+    const content = renderWorktreeCardIndicators(
+      card,
+      props.hasHoverDetails === true,
+      props.ports !== false
+    )
     return content && props.hover === 'meta' ? (
       <WorktreeCardMetaDetailsHover card={card}>{content}</WorktreeCardMetaDetailsHover>
     ) : (
