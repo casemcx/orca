@@ -26,7 +26,7 @@
     "ports": "options.show.ports && ports.count > 0",
     "indicators": "vars.details || vars.ports",
     "line2Agents": "vars.v2 && options.show.inlineAgents && options.agentRows == 'compact' && agents != null && (agents.roots ?? agents.count) > 1",
-    "portsInMeta": "vars.ports && (vars.identityInMeta || vars.branch)",
+    "portsInMeta": "vars.v2 && vars.ports && (vars.identityInMeta || vars.branch)",
     "line2Children": "vars.v2 && lineage.toggleable",
     "line2Lead": "vars.line2Children || vars.line2Agents || vars.identityInMeta || vars.conflict || git.cacheTimerActive",
     "line2Present": "vars.line2Lead || vars.hostBadge",
