@@ -112,6 +112,8 @@ type Props = {
   onToggleChildAgents?: () => void
   // Why: chevron indentation replaces fixed-offset lineage connector art.
   hideLineageConnectors?: boolean
+  /** The sidebar card's rows draw their own unread dot; the card lane has none to own it. */
+  showUnreadDot?: boolean
   // Why: send-popover target mode makes row clicks send/no-op instead of navigating.
   sendTargetStatus?: 'eligible' | 'disabled' | 'sending'
   sendTargetDisabledReason?: string
@@ -134,6 +136,7 @@ const DashboardAgentRow = React.memo(function DashboardAgentRow({
   collapsedChildAgentsState,
   onToggleChildAgents,
   hideLineageConnectors = false,
+  showUnreadDot = false,
   sendTargetStatus,
   sendTargetDisabledReason,
   onSendTargetClick
@@ -340,6 +343,7 @@ const DashboardAgentRow = React.memo(function DashboardAgentRow({
                 title={null}
                 progress={presentation.progress}
                 unread={isUnvisited}
+                showUnreadDot={showUnreadDot}
               />
             </span>
           </TooltipTrigger>

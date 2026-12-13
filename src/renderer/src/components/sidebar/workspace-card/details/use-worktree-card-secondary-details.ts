@@ -1,4 +1,5 @@
-import React, { useCallback } from 'react'
+import React, { useCallback, useMemo } from 'react'
+import { buildAgentRowLineageTree } from '@/components/dashboard/rows/agent-row-lineage-model'
 import type { WorktreeMeta } from '../../../../../../shared/worktree/meta-types'
 import type { WorkspaceAttachment } from '../../../../../../shared/worktree/types'
 import type { WorkspaceAttachmentMutation } from '../../../../../../shared/workspace-attachments/workspace-attachment-mutation'
@@ -84,11 +85,15 @@ export function useWorktreeCardSecondaryDetails({
     newCardStyle || showInlineAgentList,
     worktree.hostId
   )
+  const inlineAgentRootCount = useMemo(
+    () => buildAgentRowLineageTree(inlineAgentRows).rootRows.length,
+    [inlineAgentRows]
+  )
   const canFoldInV2 =
     newCardStyleV2 &&
     showInlineAgentList &&
     agentActivityDisplayMode === 'compact' &&
-    inlineAgentRows.length > 0
+    inlineAgentRootCount > 1
   const { compactRootListExpanded } = useWorktreeAgentExpansionState(
     worktree.id,
     worktree.hostId,

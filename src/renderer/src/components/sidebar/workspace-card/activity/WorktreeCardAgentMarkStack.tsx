@@ -337,7 +337,8 @@ export const WorktreeCardAgentMarkStack = React.memo(function WorktreeCardAgentM
     }
   }, [])
 
-  if (totalCount === 0) {
+  // A lone conversation has nothing to fold: its row shows right under the title.
+  if (totalCount === 0 || rootRows.length <= 1) {
     return null
   }
 

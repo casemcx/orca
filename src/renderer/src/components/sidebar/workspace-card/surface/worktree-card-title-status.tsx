@@ -97,6 +97,8 @@ export type TitleStatus = {
   exceptions: readonly SlotException[]
   /** Bold title: any unread the card holds, including a visible agent line's. */
   unread: boolean
+  /** Unread the visible agent lines don't show: folded lines, collapsed child workspaces, the workspace's own mark. */
+  hiddenUnread: boolean
   pendingBrowserPrompt: boolean
   /** The lane status collapsed descendants claim (needs you, failed, working); null when quiet. */
   lineageStatus: WorktreeStatus | null
@@ -186,12 +188,9 @@ export function WorktreeCardTitleStatusProvider({
   const vmFailure = vmRuntime?.failure ?? null
   const identity = composeWorktreeHostIdentity(worktree.hostId ?? 'local', worktree.id)
   const markedByUser = useAppStore((s) => Boolean(s.workspacesMarkedUnreadByUser[identity]))
-  // Classic and PR focused (v1) fold multiple roots; Minimal (v2) folds even a single root behind the mark stack.
+  // Only several conversations fold behind the mark stack; a lone one shows right under the title.
   const canFoldBehindSummary =
-    showInlineAgentList &&
-    signals.rootCount > 0 &&
-    card.agentActivityDisplayMode === 'compact' &&
-    (signals.rootCount > 1 || v2)
+    showInlineAgentList && signals.rootCount > 1 && card.agentActivityDisplayMode === 'compact'
   const pickingSendTarget = useIsWorktreePickingSendTarget(worktree.id, canFoldBehindSummary)
   const { compactRootListExpanded } = useWorktreeAgentExpansionState(
     worktree.id,
@@ -267,6 +266,11 @@ export function WorktreeCardTitleStatusProvider({
   const unread =
     (v2 && sleepingMail) ||
     titleRowUnread({ lines: signals.allSignals, collapsedLineage, workspaceUnread })
+  // Visible agent lines draw their own unread dot, so the title only speaks for the rest.
+  const hiddenUnread =
+    workspaceUnread ||
+    collapsedLineage.some((exception) => exception.kind === 'unread') ||
+    (!linesShown && signals.allSignals.some((signal) => signal.kind === 'unread'))
   // v2 rolls workspace-wide working/monitoring up to the title row's time slot. Direct children's
   // terminal status already rolls up on ChildToggle when it renders; agent rows of every collapsed
   // descendant (collapsedLineage) always roll up here, since the chip only sees direct children.
@@ -334,6 +338,7 @@ export function WorktreeCardTitleStatusProvider({
       vmFailure,
       exceptions,
       unread,
+      hiddenUnread,
       pendingBrowserPrompt,
       lineageStatus,
       liveWork,
@@ -347,6 +352,7 @@ export function WorktreeCardTitleStatusProvider({
       agents,
       at,
       exceptions,
+      hiddenUnread,
       lineageStatus,
       liveWork,
       offline,

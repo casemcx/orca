@@ -11,6 +11,7 @@ import {
   WorktreeCardTitlePills,
   WorktreeCardTitleTime
 } from '../slots/WorktreeCardSlot'
+import { SlotKindGlyph } from '../slots/worktree-card-slot-jump'
 import { WorktreeCardVmStateBadge } from './WorktreeCardVmStateBadge'
 import { useWorktreeCardTitleStatus } from './worktree-card-title-status'
 
@@ -67,6 +68,7 @@ export function WorktreeCardTitleStatus(): React.JSX.Element | null {
     !hasLoudPill &&
     status.liveWork !== null
   const pendingPromptLabel = t('browserTab.pendingPrompt', 'Page is waiting for a response')
+  const unreadLabel = t('sidebar.cardSlot.unread', 'Unread result')
   const workingLabel = t('sidebar.cardSlot.working', 'Working')
   const monitoringLabel = t('sidebar.cardSlot.monitoring', 'Monitoring')
   const sleepingLabel = t('auto.components.sidebar.WorktreeCardStatusSlot.sleeping', 'Sleeping')
@@ -116,6 +118,18 @@ export function WorktreeCardTitleStatus(): React.JSX.Element | null {
       ) : status.offline ? (
         // Why: a disconnected bot line hides live status but must still say it is offline.
         <WorktreeCardSlot signal={OFFLINE_SLOT_SIGNAL} now={0} />
+      ) : null}
+      {/* Minimal has no status lane: its visible agent lines draw their own dot, so this one speaks for the rest. */}
+      {status.hiddenUnread ? (
+        <span
+          role="img"
+          aria-label={unreadLabel}
+          title={unreadLabel}
+          data-worktree-card-slot="unread"
+          className="inline-flex size-3.5 shrink-0 items-center justify-center"
+        >
+          <SlotKindGlyph kind="unread" />
+        </span>
       ) : null}
       {showLiveWorkInTimeSlot ? (
         <span

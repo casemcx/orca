@@ -58,8 +58,17 @@ type Props = {
   tooltipSide?: StateIndicatorTooltipSide
   /** Program-reported 0–100; live states then draw a filling ring instead of the spinner/glyph. */
   progress?: number
-  /** Unread completion is spoken in the label only; the card's status lane owns the one unread dot. */
+  /** Unread completion is spoken in the label; showUnreadDot also draws it. */
   unread?: boolean
+  /** Opt-in: surfaces whose card lane already owns the unread dot leave this off. */
+  showUnreadDot?: boolean
+}
+
+// The settled results a card rolls up as unread; live states never carry the dot.
+const UNREAD_DOT_STATES: Partial<Record<AgentDotState, true>> = {
+  done: true,
+  interrupted: true,
+  unconfirmed: true
 }
 
 type ProgressRing = { tone: AgentProgressRingTone; percent: number }
@@ -98,7 +107,8 @@ export const AgentStateDot = React.memo(function AgentStateDot({
   title,
   tooltipSide,
   progress,
-  unread = false
+  unread = false,
+  showUnreadDot = false
 }: Props): React.JSX.Element {
   const t = useTranslate()
   const box = size === 'md' ? 'h-3 w-3' : 'h-2.5 w-2.5'
@@ -117,9 +127,22 @@ export const AgentStateDot = React.memo(function AgentStateDot({
     : withRingPercent(stateLabel, ring)
   const tooltipLabel = title === null ? null : (title ?? label)
 
+  // A settled result the user hasn't read reads as the unread dot itself, not as its outcome glyph.
+  const unreadResult = showUnreadDot && unread && UNREAD_DOT_STATES[state] === true
+
   let indicator: React.JSX.Element
 
-  if (ring) {
+  if (unreadResult) {
+    indicator = (
+      <span
+        className={cn('inline-flex shrink-0 items-center justify-center', box, className)}
+        aria-label={label}
+        data-agent-unread-dot=""
+      >
+        <span className={cn('block rounded-full bg-unread', inner)} />
+      </span>
+    )
+  } else if (ring) {
     // Announce the label once on the progressbar itself.
     indicator = (
       <span className={cn('inline-flex shrink-0 items-center justify-center', box, className)}>

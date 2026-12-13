@@ -73,8 +73,13 @@ function WorktreeCardAgentsGate({
   const compact = display.agentActivityDisplayMode === 'compact'
   const expansion = useWorktreeAgentExpansionState(worktreeId, executionHostId)
   const pickingSendTarget = useIsWorktreePickingSendTarget(worktreeId, newCardStyle && compact)
+  // A lone conversation never folds; two or more stay behind the mark stack until opened.
   const foldedInNewStyle =
-    newCardStyle && compact && !pickingSendTarget && !expansion.compactRootListExpanded
+    newCardStyle &&
+    compact &&
+    roots.length > 1 &&
+    !pickingSendTarget &&
+    !expansion.compactRootListExpanded
   const rootRef = useRef<HTMLDivElement | null>(null)
   const previousExpanded = useRef(expansion.compactRootListExpanded)
   useLayoutEffect(() => {
@@ -292,6 +297,7 @@ const AgentBranch = React.memo(function AgentBranch({
     showModel: context.showAgentModels,
     now: context.now,
     isUnvisited: row.rowSource === 'live' && acknowledgedAt < agentAttentionTurnAt(row.entry),
+    showUnreadDot: true,
     onActivate: context.onActivate,
     childAgentCount: hasChildren ? children.keys.length : undefined,
     childAgentsExpanded: expanded,
