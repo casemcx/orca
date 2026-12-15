@@ -1,7 +1,9 @@
-// The panel's DOM: the branch tree, the banners and the branch menu. It draws what it is given;
+// The panel's DOM: the header, the notices and the branch tree. It draws what it is given;
 // src/panel.ts owns the state and the events.
-import type { Branch, BranchAction } from './protocol'
-import { confirmCopy, describe, type Listing, type Tone } from './panel-copy'
+import type { Text } from './copy'
+import type { Listing, Tone } from './panel-copy'
+import { icon, TONE_ICON, type IconName } from './panel-icons'
+import type { Branch } from './protocol'
 
 type Props = { class?: string; text?: string; attrs?: Record<string, string> }
 
@@ -29,19 +31,133 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node
 }
 
-export function banner(tone: Tone | 'plain', text: string): HTMLElement {
-  return el('p', { class: tone === 'plain' ? 'banner' : `banner ${tone}`, text })
+/** The panel title and the refresh control; the icon spins while a read is in flight. */
+export function head(refresh: { disabled: boolean; loading: boolean }, text: Text): HTMLElement {
+  const button = el(
+    'button',
+    {
+      class: 'icon-btn',
+      attrs: {
+        type: 'button',
+        'data-action': 'refresh',
+        'aria-label': text.refresh,
+        title: text.refresh
+      }
+    },
+    icon('refresh', refresh.loading ? 'sm spin' : 'sm')
+  )
+  button.disabled = refresh.disabled
+  return el('div', { class: 'head' }, el('h1', { class: 'title', text: text.title }), button)
 }
 
-export function branchRow(branch: Branch, selected: boolean): HTMLElement {
+/** One row shape for a paused operation, uncommitted changes, an action's result and a failure.
+ *  A result carries a quiet dismiss control; a failure, a Retry. */
+export function notice(
+  tone: Tone | 'plain',
+  body: string,
+  text: Text,
+  action?: 'retry' | 'dismiss'
+): HTMLElement {
+  const node = el(
+    'div',
+    { class: tone === 'plain' ? 'notice' : `notice ${tone}`, attrs: { role: 'status' } },
+    icon(TONE_ICON[tone]),
+    el('p', { text: body })
+  )
+  if (action === 'retry') {
+    node.append(
+      el('button', {
+        class: 'btn',
+        text: text.retry,
+        attrs: { type: 'button', 'data-action': 'refresh' }
+      })
+    )
+  } else if (action === 'dismiss') {
+    node.append(
+      el(
+        'button',
+        {
+          class: 'icon-btn sm',
+          attrs: {
+            type: 'button',
+            'data-action': 'dismiss',
+            'aria-label': text.dismiss,
+            title: text.dismiss
+          }
+        },
+        icon('x', 'sm')
+      )
+    )
+  }
+  return node
+}
+
+/** What the panel says when it has no list to show. */
+export function empty(title: string | null, text: string, name: IconName): HTMLElement {
+  return el(
+    'div',
+    { class: 'empty' },
+    icon(name, name === 'refresh' ? 'spin' : ''),
+    el('p', {}, title === null ? null : el('b', { text: title }), document.createTextNode(text))
+  )
+}
+
+function count(direction: 'up' | 'down', value: number, words: string): HTMLElement {
+  return el(
+    'span',
+    { class: `n ${direction}` },
+    icon(direction),
+    el('span', { attrs: { 'aria-hidden': 'true' }, text: String(value) }),
+    el('span', { class: 'sr', text: words })
+  )
+}
+
+/** `label` drops the remote prefix a group heading already shows. */
+export function branchRow(
+  branch: Branch,
+  selected: boolean,
+  text: Text,
+  label = branch.name
+): HTMLElement {
   const node = el('div', {
     class: selected ? 'row selected' : 'row',
-    attrs: { tabindex: '0', role: 'button', 'aria-haspopup': 'menu', 'data-ref': branch.ref }
+    attrs: {
+      tabindex: '0',
+      role: 'button',
+      'aria-haspopup': 'menu',
+      'data-ref': branch.ref,
+      ...(branch.current ? { 'data-current': 'true' } : {})
+    }
   })
-  node.append(el('span', { text: branch.name }))
-  const note = describe(branch)
-  if (note) {
-    node.append(el('span', { class: 'note', text: note }))
+  node.append(el('span', { class: 'name', text: label }))
+  if (branch.ahead > 0 || branch.behind > 0) {
+    const parts = [
+      branch.ahead > 0 ? text.ahead(branch.ahead) : null,
+      branch.behind > 0 ? text.behind(branch.behind) : null
+    ]
+    const meta = el('span', { class: 'meta', attrs: { title: parts.join(text.separator) } })
+    if (branch.ahead > 0) {
+      meta.append(count('up', branch.ahead, text.ahead(branch.ahead)))
+    }
+    if (branch.behind > 0) {
+      meta.append(count('down', branch.behind, text.behind(branch.behind)))
+    }
+    node.append(meta)
+  }
+  if (branch.worktreePath !== null && !branch.current) {
+    node.append(
+      el(
+        'span',
+        { class: 'meta', attrs: { title: text.otherWorktree } },
+        icon('laptop', 'sm'),
+        el('span', { class: 'sr', text: text.otherWorktree })
+      )
+    )
+  }
+  if (branch.current) {
+    node.append(icon('check'), el('span', { class: 'sr', text: text.current }))
+  } else {
+    node.append(icon('more', 'more'))
   }
   return node
 }
@@ -50,136 +166,48 @@ export function branchRow(branch: Branch, selected: boolean): HTMLElement {
 export function tree(
   listing: Listing,
   selected: string | null,
-  collapsed: ReadonlySet<string>
+  collapsed: ReadonlySet<string>,
+  text: Text
 ): HTMLElement {
   const node = el('div', { attrs: { role: 'tree' } })
-  const groups: { key: string; label: string; branches: Branch[] }[] = []
+  const groups: { key: string; label: string; branches: Branch[]; remote: number }[] = []
   if (listing.local.length > 0) {
-    groups.push({ key: 'local', label: 'Local', branches: listing.local })
+    groups.push({ key: 'local', label: text.local, branches: listing.local, remote: 0 })
   }
-  for (const remote of listing.remotes) {
+  listing.remotes.forEach((remote, index) => {
     if (remote.branches.length > 0) {
-      groups.push({ key: `remote:${remote.name}`, label: remote.name, branches: remote.branches })
+      groups.push({
+        key: `remote:${remote.name}`,
+        label: remote.name,
+        branches: remote.branches,
+        remote: (index % 4) + 1
+      })
     }
-  }
+  })
   for (const group of groups) {
-    const details = el('details', { attrs: { 'data-group': group.key } })
+    const details = el('details', {
+      attrs: {
+        'data-group': group.key,
+        ...(group.remote > 0 ? { 'data-remote': String(group.remote) } : {})
+      }
+    })
     details.open = !collapsed.has(group.key)
-    details.append(el('summary', { text: group.label }))
+    details.append(
+      el(
+        'summary',
+        {},
+        icon('chevron', 'sm'),
+        el('span', { text: group.label }),
+        el('span', { class: 'count', text: String(group.branches.length) })
+      )
+    )
+    const prefix = group.remote > 0 ? `${group.label}/` : ''
     for (const branch of group.branches) {
-      details.append(branchRow(branch, branch.ref === selected))
+      details.append(
+        branchRow(branch, branch.ref === selected, text, branch.name.slice(prefix.length))
+      )
     }
     node.append(details)
   }
   return node
-}
-
-function item(action: string, text: string, disabled: boolean): HTMLButtonElement {
-  const node = el('button', {
-    class: 'item',
-    text,
-    attrs: { type: 'button', 'data-action': action, role: 'menuitem' }
-  })
-  node.disabled = disabled
-  return node
-}
-
-function button(
-  action: string,
-  text: string,
-  variant: string,
-  disabled: boolean
-): HTMLButtonElement {
-  const node = el('button', {
-    class: variant ? `btn ${variant}` : 'btn',
-    text,
-    attrs: { type: 'button', 'data-action': action }
-  })
-  node.disabled = disabled
-  return node
-}
-
-export type MenuView = {
-  branch: Branch
-  current: string
-  /** Why every action is disabled, or null. */
-  blocked: string | null
-  note: { tone: Tone; text: string } | null
-  /** A refused or failed action's message. */
-  failure: string | null
-  /** The action waiting for Confirm, or null for the action list. */
-  pending: BranchAction | null
-  busy: boolean
-}
-
-/** Every control carries `data-action`; src/panel.ts reads it from the click. */
-export function menu(view: MenuView): HTMLElement {
-  const { branch, current, blocked, note, failure, pending, busy } = view
-  const node = el('div', { class: 'menu', attrs: { role: 'menu' } })
-  if (pending === null) {
-    node.append(el('div', { class: 'name', text: branch.name }))
-    if (note !== null) {
-      node.append(
-        el('div', { class: note.tone === 'danger' ? 'info danger' : 'info', text: note.text })
-      )
-    }
-    if (blocked !== null) {
-      node.append(el('div', { class: 'info', text: blocked }))
-    }
-    if (failure !== null) {
-      node.append(el('div', { class: 'info danger', text: failure }))
-    }
-    const disabled = blocked !== null || busy
-    node.append(
-      item('merge', `Merge into ${current}`, disabled),
-      item('rebase', `Rebase ${current} onto this`, disabled),
-      item('checkout', 'Checkout', disabled),
-      el('hr'),
-      item('cancel', 'Cancel', busy)
-    )
-    return node
-  }
-  const copy = confirmCopy(pending, branch, current)
-  node.append(
-    el('div', { class: 'name', text: copy.title }),
-    el('div', { class: 'info', text: copy.detail })
-  )
-  if (failure !== null) {
-    node.append(el('div', { class: 'info danger', text: failure }))
-  }
-  node.append(
-    el(
-      'div',
-      { class: 'actions' },
-      button(
-        'confirm',
-        busy ? 'Running…' : 'Confirm',
-        pending === 'rebase' ? 'danger' : 'primary',
-        busy
-      ),
-      button('back', 'Back', '', busy)
-    )
-  )
-  return node
-}
-
-/** Puts the menu at the pointer, or under its row, kept inside the window. */
-export function placeMenu(
-  node: HTMLElement,
-  at: { x: number; y: number } | null,
-  ref: string
-): void {
-  let x = at?.x ?? 0
-  let y = at?.y ?? 0
-  if (at === null) {
-    const row = Array.from(document.querySelectorAll<HTMLElement>('.row')).find(
-      (candidate) => candidate.dataset.ref === ref
-    )
-    const rect = row?.getBoundingClientRect()
-    x = rect?.left ?? 0
-    y = rect?.bottom ?? 0
-  }
-  const size = node.getBoundingClientRect()
-  node.style.left = `${Math.max(4, Math.min(x, window.innerWidth - size.width - 4))}px`
-  node.style.top = `${Math.max(4, Math.min(y, window.innerHeight - size.height - 4))}px`
 }

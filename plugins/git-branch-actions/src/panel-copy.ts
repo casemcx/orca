@@ -1,4 +1,5 @@
-// What the panel says: the branch notes, why an action is blocked, and the confirm questions.
+// What the panel says: why an action is blocked, what a merge preview found, and the confirm questions.
+import type { Text } from './copy'
 import type { Branch, BranchAction, BranchListing, MergePreview, RepoState } from './protocol'
 
 export type Listing = Extract<BranchListing, { ok: true }>
@@ -9,39 +10,24 @@ export function findBranch(listing: Listing, ref: string): Branch | null {
   return branches.find((branch) => branch.ref === ref) ?? null
 }
 
-/** The text beside a branch name: `current`, `2 ahead · 1 behind`, `in another worktree`. */
-export function describe(branch: Branch): string {
-  const notes: string[] = []
-  if (branch.current) {
-    notes.push('current')
-  }
-  if (branch.ahead > 0) {
-    notes.push(`${branch.ahead} ahead`)
-  }
-  if (branch.behind > 0) {
-    notes.push(`${branch.behind} behind`)
-  }
-  if (branch.worktreePath !== null && !branch.current) {
-    notes.push('in another worktree')
-  }
-  return notes.join(' · ')
-}
-
 /** Why the worker would refuse an action on this branch, or null when it would run. */
-export function blockedReason(repo: RepoState, branch: Branch): string | null {
+export function blockedReason(repo: RepoState, branch: Branch, text: Text): string | null {
   if (branch.current) {
-    return `${branch.name} is the branch checked out here.`
+    return text.sameBranch(branch.name)
   }
   if (repo.current === null) {
-    return `HEAD is detached at ${repo.detachedAt}; check out a branch first.`
+    return text.detached(repo.detachedAt ?? '')
   }
   if (repo.operation !== null) {
-    return `A ${repo.operation} is paused here; finish or abort it in Source Control first.`
+    return text.operationPaused(text.operation(repo.operation))
   }
   return null
 }
 
-export function previewNote(answer: MergePreview | null): { tone: Tone; text: string } | null {
+export function previewNote(
+  answer: MergePreview | null,
+  text: Text
+): { tone: Tone; text: string } | null {
   if (answer === null) {
     return null
   }
@@ -49,41 +35,33 @@ export function previewNote(answer: MergePreview | null): { tone: Tone; text: st
     return { tone: 'danger', text: answer.message }
   }
   if (answer.status === 'clean') {
-    return { tone: 'success', text: 'Merges into the current branch cleanly.' }
+    return { tone: 'success', text: text.previewClean }
   }
   if (answer.status === 'conflicts') {
-    return {
-      tone: 'warning',
-      text: 'Conflicts with the current branch: the merge stops for you to resolve in Source Control.'
-    }
+    return { tone: 'warning', text: text.previewConflicts }
   }
-  return {
-    tone: 'warning',
-    text: 'Could not tell whether it merges cleanly (this git has no merge-tree --write-tree).'
-  }
+  return { tone: 'warning', text: text.previewUnknown }
 }
 
 export function confirmCopy(
   action: BranchAction,
   branch: Branch,
-  current: string
+  current: string,
+  text: Text
 ): { title: string; detail: string } {
   if (action === 'merge') {
-    return {
-      title: `Merge ${branch.name} into ${current}?`,
-      detail: 'Fast-forwards when it can, otherwise adds a merge commit.'
-    }
+    return { title: text.mergeTitle(branch.name, current), detail: text.mergeDetail }
   }
   if (action === 'rebase') {
     return {
-      title: `Rebase ${current} onto ${branch.name}?`,
-      detail: `Rewrites the commits of ${current} that ${branch.name} does not have.`
+      title: text.rebaseTitle(current, branch.name),
+      detail: text.rebaseDetail(current, branch.name)
     }
   }
   return {
-    title: `Check out ${branch.name}?`,
+    title: text.checkoutTitle(branch.name),
     detail: branch.ref.startsWith('refs/remotes/')
-      ? 'Switches to the local branch of the same name, or creates one tracking it.'
-      : 'Switches this workspace to that branch.'
+      ? text.checkoutRemoteDetail
+      : text.checkoutLocalDetail
   }
 }

@@ -1,6 +1,7 @@
 // The plugin's own worker: it turns the panel's workspace id into a local path and runs git
 // there (src/git.ts). Orca transpiles this file when it loads, so there is no build step.
 import type { OrcaWorkerApi, PanelRequestContext } from 'orca/worker'
+import { strings, type Text } from './copy'
 import { checkout, isWorkTree, merge, previewMerge, readBranches, readState, rebase } from './git'
 import type {
   Branch,
@@ -36,6 +37,7 @@ type Prepared =
 async function resolveWorkspace(
   orca: OrcaWorkerApi,
   workspaceId: string,
+  text: Text,
   signal: AbortSignal
 ): Promise<Resolved> {
   const { workspaces, truncated } = await orca.host.call('workspace.list', {}, { signal })
@@ -43,42 +45,31 @@ async function resolveWorkspace(
   if (!workspace) {
     return failure(
       'workspace_not_found',
-      truncated
-        ? 'Orca lists more workspaces than it returns; this one is not among them.'
-        : `Orca does not list a workspace with id ${workspaceId}.`
+      truncated ? text.workspaceTruncated : text.workspaceNotFound(workspaceId)
     )
   }
   if (
     (workspace.hostId !== null && workspace.hostId !== 'local') ||
     WSL_PATH.test(workspace.path)
   ) {
-    return failure(
-      'unsupported_host',
-      'This workspace is not on this computer; the plugin only runs git in local workspaces.'
-    )
+    return failure('unsupported_host', text.unsupportedHost)
   }
   if (!(await isWorkTree(workspace.path, signal))) {
-    return failure('not_a_repository', `${workspace.path} is not a Git work tree.`)
+    return failure('not_a_repository', text.notARepository(workspace.path))
   }
   return { ok: true, path: workspace.path }
 }
 
 /** Why an action is refused, or null when the worker may run it. */
-function refusal(state: RepoState, branch: Branch): Failure | null {
+function refusal(state: RepoState, branch: Branch, text: Text): Failure | null {
   if (branch.current) {
-    return failure('same_branch', `${branch.name} is the branch checked out here.`)
+    return failure('same_branch', text.sameBranch(branch.name))
   }
   if (state.current === null) {
-    return failure(
-      'detached_head',
-      `HEAD is detached at ${state.detachedAt}; check out a branch first.`
-    )
+    return failure('detached_head', text.detached(state.detachedAt ?? ''))
   }
   if (state.operation !== null) {
-    return failure(
-      'operation_in_progress',
-      `A ${state.operation} is paused here; finish or abort it in Source Control first.`
-    )
+    return failure('operation_in_progress', text.operationPaused(text.operation(state.operation)))
   }
   return null
 }
@@ -88,9 +79,10 @@ async function prepare(
   orca: OrcaWorkerApi,
   workspaceId: string,
   ref: string,
+  text: Text,
   signal: AbortSignal
 ): Promise<Prepared> {
-  const resolved = await resolveWorkspace(orca, workspaceId, signal)
+  const resolved = await resolveWorkspace(orca, workspaceId, text, signal)
   if (!resolved.ok) {
     return resolved
   }
@@ -102,7 +94,7 @@ async function prepare(
     (candidate) => candidate.ref === ref
   )
   if (!branch) {
-    return failure('unknown_branch', `This repository has no branch ${ref} any more.`)
+    return failure('unknown_branch', text.unknownBranch(ref))
   }
   return {
     ok: true,
@@ -116,9 +108,9 @@ async function prepare(
 export default function activate(orca: OrcaWorkerApi): void {
   orca.panels.handle(
     'branches.list',
-    async ({ workspaceId }, { signal }): Promise<BranchListing> => {
+    async ({ workspaceId, locale }, { signal }): Promise<BranchListing> => {
       try {
-        const resolved = await resolveWorkspace(orca, workspaceId, signal)
+        const resolved = await resolveWorkspace(orca, workspaceId, strings(locale), signal)
         if (!resolved.ok) {
           return resolved
         }
@@ -135,17 +127,15 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   orca.panels.handle(
     'branch.preview',
-    async ({ workspaceId, ref }, { signal }): Promise<MergePreview> => {
+    async ({ workspaceId, ref, locale }, { signal }): Promise<MergePreview> => {
       try {
-        const prepared = await prepare(orca, workspaceId, ref, signal)
+        const text = strings(locale)
+        const prepared = await prepare(orca, workspaceId, ref, text, signal)
         if (!prepared.ok) {
           return prepared
         }
         if (prepared.state.current === null) {
-          return failure(
-            'detached_head',
-            `HEAD is detached at ${prepared.state.detachedAt}; check out a branch first.`
-          )
+          return failure('detached_head', text.detached(prepared.state.detachedAt ?? ''))
         }
         const status = await previewMerge(prepared.path, prepared.state.current, ref, signal)
         return { ok: true, status }
@@ -160,20 +150,23 @@ export default function activate(orca: OrcaWorkerApi): void {
       run: (
         path: string,
         prepared: Extract<Prepared, { ok: true }>,
+        text: Text,
         signal: AbortSignal
       ) => Promise<BranchActionResult>
     ) =>
     async (
-      { workspaceId, ref }: { workspaceId: string; ref: string },
+      { workspaceId, ref, locale }: { workspaceId: string; ref: string; locale: string },
       { signal }: PanelRequestContext
     ): Promise<BranchActionResult> => {
       try {
-        const prepared = await prepare(orca, workspaceId, ref, signal)
+        const text = strings(locale)
+        const prepared = await prepare(orca, workspaceId, ref, text, signal)
         if (!prepared.ok) {
           return prepared
         }
         return (
-          refusal(prepared.state, prepared.branch) ?? (await run(prepared.path, prepared, signal))
+          refusal(prepared.state, prepared.branch, text) ??
+          (await run(prepared.path, prepared, text, signal))
         )
       } catch (error) {
         return failure('failed', messageOf(error))
@@ -182,14 +175,16 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   orca.panels.handle(
     'branch.merge',
-    action((path, { state, branch }, signal) => merge(path, state, branch.ref, signal))
+    action((path, { state, branch }, text, signal) => merge(path, state, branch.ref, text, signal))
   )
   orca.panels.handle(
     'branch.rebase',
-    action((path, { state, branch }, signal) => rebase(path, state, branch.ref, signal))
+    action((path, { state, branch }, text, signal) => rebase(path, state, branch.ref, text, signal))
   )
   orca.panels.handle(
     'branch.checkout',
-    action((path, { branch, localNames }, signal) => checkout(path, branch, localNames, signal))
+    action((path, { branch, localNames }, text, signal) =>
+      checkout(path, branch, localNames, text, signal)
+    )
   )
 }

@@ -1,10 +1,15 @@
 // An HTML panel: Orca serves a page that loads this file as a module and injects `window.orca`
 // before it runs. It only draws and asks; every git call goes through the worker
 // (`orca.plugin.request`), typed by src/protocol.ts.
+import { strings } from './copy'
 import type { BranchAction, BranchListing, MergePreview } from './protocol'
 import { blockedReason, findBranch, previewNote, type Tone } from './panel-copy'
+import { menu, placeMenu } from './panel-menu'
 import { PANEL_STYLE } from './panel-style'
-import { banner, el, menu, placeMenu, tree } from './panel-view'
+import { el, empty, head, notice, tree } from './panel-view'
+
+/** Orca's UI language; the worker has none of its own, so every request carries it. */
+const text = strings(orca.locale)
 
 const REQUEST = {
   merge: 'branch.merge',
@@ -65,7 +70,10 @@ async function load(): Promise<void> {
       state.listing = null
       return
     }
-    const answer = await orca.plugin.request('branches.list', { workspaceId: id })
+    const answer = await orca.plugin.request('branches.list', {
+      workspaceId: id,
+      locale: orca.locale
+    })
     state.listing = answer
     if (answer.ok && state.selected !== null && findBranch(answer, state.selected) === null) {
       closeMenu()
@@ -100,7 +108,7 @@ function openMenu(ref: string, at: { x: number; y: number } | null, byKeyboard: 
     return
   }
   void orca.plugin
-    .request('branch.preview', { workspaceId: id, ref }, { timeoutMs: 60000 })
+    .request('branch.preview', { workspaceId: id, ref, locale: orca.locale }, { timeoutMs: 60000 })
     .then((answer) => {
       if (state.selected === ref) {
         state.preview = answer
@@ -121,7 +129,7 @@ async function run(action: BranchAction, ref: string): Promise<void> {
   try {
     const answer = await orca.plugin.request(
       REQUEST[action],
-      { workspaceId: id, ref },
+      { workspaceId: id, ref, locale: orca.locale },
       { timeoutMs: 120000 }
     )
     if (answer.ok) {
@@ -149,14 +157,18 @@ function act(action: string | undefined): void {
     void load()
     return
   }
+  if (action === 'dismiss') {
+    state.notice = null
+    render()
+    // The dismissed control is gone; the refresh beside the title takes the focus.
+    document.querySelector<HTMLElement>('.head .icon-btn')?.focus()
+    return
+  }
   const ref = state.selected
   if (!ref) {
     return
   }
-  if (action === 'cancel') {
-    closeMenu()
-    render()
-  } else if (action === 'back') {
+  if (action === 'back') {
     state.pending = null
     state.failure = null
     render()
@@ -177,74 +189,58 @@ function render(): void {
     return
   }
   const { listing } = state
-  const refresh = el('button', {
-    class: 'icon',
-    text: 'Refresh',
-    attrs: { type: 'button', 'data-action': 'refresh' }
-  })
-  refresh.disabled = state.loading || state.busy || state.workspaceId === null
   const nodes: Node[] = [
-    el('div', { class: 'head' }, el('h1', { class: 'title', text: 'Branches' }), refresh)
+    head(
+      {
+        disabled: state.loading || state.busy || state.workspaceId === null,
+        loading: state.loading
+      },
+      text
+    )
   ]
-  if (state.loading) {
-    nodes.push(el('p', { class: 'muted', text: 'Reading branches…' }))
+  if (state.notice !== null) {
+    nodes.push(notice(state.notice.tone, state.notice.text, text, 'dismiss'))
+  }
+  // A refresh keeps the list it has; only the first read has nothing to show.
+  if (listing === null && state.loading) {
+    nodes.push(empty(null, text.reading, 'refresh'))
   }
   if (state.workspaceId === null && !state.loading) {
-    nodes.push(
-      el('p', {
-        class: 'muted',
-        text: 'No workspace is focused. Open a workspace to work with its branches.'
-      })
-    )
+    nodes.push(empty(text.noWorkspace, text.noWorkspaceHint, 'branch'))
   }
   if (listing !== null && !listing.ok) {
-    nodes.push(banner('danger', `${listing.code}: ${listing.message}`))
+    nodes.push(notice('danger', `${listing.code}: ${listing.message}`, text, 'retry'))
   }
   const open =
     listing?.ok === true && state.selected !== null ? findBranch(listing, state.selected) : null
   if (listing?.ok === true) {
     const repo = listing.state
-    nodes.push(
-      el('p', {
-        class: 'muted',
-        text:
-          repo.current === null
-            ? `Detached at ${repo.detachedAt}`
-            : `Current branch: ${repo.current}`
-      })
-    )
+    // The current branch is the checked row in the tree; only a detached HEAD has none.
+    if (repo.current === null) {
+      nodes.push(notice('plain', text.detached(repo.detachedAt ?? ''), text))
+    }
     if (repo.operation !== null) {
-      nodes.push(
-        banner(
-          'plain',
-          `A ${repo.operation} is in progress. Finish or abort it in Source Control before changing branches.`
-        )
-      )
+      nodes.push(notice('plain', text.operationInProgress(text.operation(repo.operation)), text))
     }
     if (repo.dirty) {
-      nodes.push(
-        banner(
-          'plain',
-          'This workspace has uncommitted changes; git refuses an action that would overwrite them.'
-        )
-      )
+      nodes.push(notice('plain', text.dirty, text))
     }
-    nodes.push(tree(listing, state.selected, state.collapsed))
-  }
-  if (state.notice !== null) {
-    nodes.push(banner(state.notice.tone, state.notice.text))
+    nodes.push(tree(listing, state.selected, state.collapsed, text))
   }
   menuNode = null
   if (listing?.ok === true && open !== null && state.selected !== null) {
-    menuNode = menu({
-      branch: open,
-      current: listing.state.current ?? 'the current branch',
-      blocked: blockedReason(listing.state, open),
-      note: previewNote(state.preview),
-      failure: state.failure,
-      pending: state.pending,
-      busy: state.busy
-    })
+    menuNode = menu(
+      {
+        branch: open,
+        current: listing.state.current ?? text.currentBranch,
+        blocked: blockedReason(listing.state, open, text),
+        note: previewNote(state.preview, text),
+        failure: state.failure,
+        pending: state.pending,
+        busy: state.busy
+      },
+      text
+    )
     nodes.push(menuNode)
   }
   root.replaceChildren(...nodes)

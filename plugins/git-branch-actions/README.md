@@ -13,8 +13,11 @@ npx tsc -p .             # optional type check
 
 ## What it does
 
-- Right-click a branch (or click it, or focus it and press Enter) for its menu. The menu says whether
-  it merges cleanly (`git merge-tree --write-tree`, git 2.38 and later); pick an action and confirm it.
+- Right-click a branch (or click it, or focus it and press Enter) for its menu; Esc or a click
+  outside closes it. The menu says whether it merges cleanly (`git merge-tree --write-tree`, git
+  2.38 and later); pick an action and confirm it.
+- Branches are grouped by source (Local, then each remote) and the group folds; the fold is
+  remembered. A result notice stays until you dismiss it or run the next action.
 - **Merge** runs `git merge --no-edit <branch>`; **Rebase** runs `git rebase <branch>`;
   **Checkout** runs `git switch <branch>`.
 - A merge or rebase that stops at conflicts is left paused. Orca's Source Control shows it (it
@@ -26,6 +29,15 @@ npx tsc -p .             # optional type check
 - Uncommitted changes, tracked or not, do not block an action up front: git keeps them when it can
   and refuses, naming the files, when an action would overwrite them. The menu then shows what git
   said.
+
+## Look
+
+The panel styles itself from Orca's `--orca-*` theme variables. Branch sources and notice tones
+use fixed hues (the ones Orca's Graph and git decorations use), switched by the `light` / `dark`
+class Orca puts on the frame's `<html>`; they do not follow a custom theme.
+
+Text follows Orca's UI language (`orca.locale`): Simplified Chinese for a `zh` tag, English
+otherwise. The worker has no locale of its own, so every request carries the panel's.
 
 ## Limits
 

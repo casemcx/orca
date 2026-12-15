@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { promisify } from 'node:util'
+import type { Text } from './copy'
 import type { Branch, BranchActionResult, Remote, RepoState } from './protocol'
 
 export class GitError extends Error {}
@@ -179,6 +180,7 @@ export async function merge(
   cwd: string,
   state: RepoState,
   source: string,
+  text: Text,
   signal?: AbortSignal
 ): Promise<BranchActionResult> {
   const run = await git(cwd, ['merge', '--no-edit', source], signal)
@@ -187,15 +189,15 @@ export async function merge(
       ? {
           ok: true,
           outcome: 'up-to-date',
-          message: `${display(source)} is already in ${state.current}.`
+          message: text.alreadyIn(display(source), state.current ?? '')
         }
-      : { ok: true, outcome: 'done', message: `Merged ${display(source)} into ${state.current}.` }
+      : { ok: true, outcome: 'done', message: text.merged(display(source), state.current ?? '') }
   }
   if ((await readState(cwd, signal)).operation === 'merge') {
     return {
       ok: true,
       outcome: 'conflicts',
-      message: `Merging ${display(source)} into ${state.current} stopped at conflicts. Resolve them in Source Control, then Continue or Abort merge.`
+      message: text.mergeConflicts(display(source), state.current ?? '')
     }
   }
   return failed(run)
@@ -205,6 +207,7 @@ export async function rebase(
   cwd: string,
   state: RepoState,
   source: string,
+  text: Text,
   signal?: AbortSignal
 ): Promise<BranchActionResult> {
   const run = await git(cwd, ['rebase', source], signal)
@@ -213,15 +216,15 @@ export async function rebase(
       ? {
           ok: true,
           outcome: 'up-to-date',
-          message: `${state.current} is already on ${display(source)}.`
+          message: text.alreadyOn(state.current ?? '', display(source))
         }
-      : { ok: true, outcome: 'done', message: `Rebased ${state.current} onto ${display(source)}.` }
+      : { ok: true, outcome: 'done', message: text.rebased(state.current ?? '', display(source)) }
   }
   if ((await readState(cwd, signal)).operation === 'rebase') {
     return {
       ok: true,
       outcome: 'conflicts',
-      message: `Rebasing ${state.current} onto ${display(source)} stopped at conflicts. Resolve them in Source Control, then Continue or Abort rebase.`
+      message: text.rebaseConflicts(state.current ?? '', display(source))
     }
   }
   return failed(run)
@@ -233,6 +236,7 @@ export async function checkout(
   cwd: string,
   branch: Branch,
   localNames: ReadonlySet<string>,
+  text: Text,
   signal?: AbortSignal
 ): Promise<BranchActionResult> {
   const remotePrefix = 'refs/remotes/'
@@ -247,6 +251,6 @@ export async function checkout(
   }
   const run = await git(cwd, args, signal)
   return run.code === 0
-    ? { ok: true, outcome: 'done', message: `Checked out ${target}.` }
+    ? { ok: true, outcome: 'done', message: text.checkedOut(target) }
     : failed(run)
 }

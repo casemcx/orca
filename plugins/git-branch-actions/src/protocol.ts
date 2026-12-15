@@ -41,10 +41,22 @@ export type BranchAction = 'merge' | 'rebase' | 'checkout'
 declare module 'orca' {
   // oxlint-disable-next-line typescript/consistent-type-definitions -- declaration merging needs an interface
   interface PluginRequests {
-    'branches.list': { input: { workspaceId: string }; output: BranchListing }
-    'branch.preview': { input: { workspaceId: string; ref: string }; output: MergePreview }
-    'branch.merge': { input: { workspaceId: string; ref: string }; output: BranchActionResult }
-    'branch.rebase': { input: { workspaceId: string; ref: string }; output: BranchActionResult }
-    'branch.checkout': { input: { workspaceId: string; ref: string }; output: BranchActionResult }
+    'branches.list': { input: { workspaceId: string; locale: string }; output: BranchListing }
+    'branch.preview': {
+      input: { workspaceId: string; ref: string; locale: string }
+      output: MergePreview
+    }
+    'branch.merge': {
+      input: { workspaceId: string; ref: string; locale: string }
+      output: BranchActionResult
+    }
+    'branch.rebase': {
+      input: { workspaceId: string; ref: string; locale: string }
+      output: BranchActionResult
+    }
+    'branch.checkout': {
+      input: { workspaceId: string; ref: string; locale: string }
+      output: BranchActionResult
+    }
   }
 }
