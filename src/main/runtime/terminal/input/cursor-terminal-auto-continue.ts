@@ -1,19 +1,19 @@
-import { NATIVE_CHAT_USAGE_LIMIT_CONTINUE_MESSAGE } from '../../../../shared/native-chat/transcript/continuation/native-chat-usage-limit-cut'
+import {
+  CURSOR_AUTO_CONTINUE_MAX_ATTEMPTS,
+  CURSOR_AUTO_CONTINUE_MESSAGE,
+  cursorAutoContinueBackoffMs,
+  isCursorRetriableErrorLine
+} from '../../../cursor/cursor-retriable-error'
 import { findTerminalWaitBlockedSignal } from '../../agent-state-rules/blocked-text-layer'
 
-export const CURSOR_TERMINAL_AUTO_CONTINUE_MAX_ATTEMPTS = 10
-export const CURSOR_TERMINAL_AUTO_CONTINUE_MESSAGE = NATIVE_CHAT_USAGE_LIMIT_CONTINUE_MESSAGE
+export const CURSOR_TERMINAL_AUTO_CONTINUE_MAX_ATTEMPTS = CURSOR_AUTO_CONTINUE_MAX_ATTEMPTS
+export const CURSOR_TERMINAL_AUTO_CONTINUE_MESSAGE = CURSOR_AUTO_CONTINUE_MESSAGE
+export { isCursorRetriableErrorLine }
 
 const SETTLE_DELAY_MS = 1_000
-const INITIAL_BACKOFF_MS = 2_000
-const MAX_BACKOFF_MS = 15_000
 const TAIL_LINES_ABOVE_PROMPT = 6
 
-// Anchor to line start (allowing status glyphs) so source code or diff lines mentioning RetriableError do not trigger.
-const CURSOR_RETRIABLE_ERROR_LINE_RE =
-  /^\s*(?:[✗✖×✕⚠•▸►●]\s*)?(?:Error:\s*RetriableError:|RetriableError:\s*\[|(?:Error:\s*)?(?:\[[^\]]+\]\s*)?HTTP\/2 keepalive ping timed out\b)/i
-
-const FAST_ERROR_HINT_RE = /retriableerror|keepalive ping timed out/i
+const FAST_ERROR_HINT_RE = /retriableerror|keepalive ping timed out|bidi_append_deadline_exceeded/i
 const CURSOR_PROMPT_LINE_RE = /^\s*→(?:\s|$)/
 const BRAILLE_SPINNER_RE = /[⠁-⣿]/
 const BUSY_TAIL_LINES = 10
@@ -49,10 +49,6 @@ export function classifyCursorTerminalScreen(screenLines: readonly string[]): Cu
   return 'idle'
 }
 
-export function isCursorRetriableErrorLine(line: string): boolean {
-  return CURSOR_RETRIABLE_ERROR_LINE_RE.test(line)
-}
-
 /** True when cursor-agent's idle composer sits right below a retriable transport error line. */
 export function hasCursorRetriableErrorBeforePrompt(screenLines: readonly string[]): boolean {
   const promptIndex = findCursorPromptIndex(screenLines)
@@ -66,7 +62,7 @@ export function hasCursorRetriableErrorBeforePrompt(screenLines: readonly string
       continue
     }
     checked += 1
-    if (CURSOR_RETRIABLE_ERROR_LINE_RE.test(line)) {
+    if (isCursorRetriableErrorLine(line)) {
       return true
     }
   }
@@ -74,8 +70,7 @@ export function hasCursorRetriableErrorBeforePrompt(screenLines: readonly string
 }
 
 export function cursorTerminalAutoContinueBackoffMs(attempt: number): number {
-  const step = Math.max(1, Math.trunc(attempt))
-  return Math.min(INITIAL_BACKOFF_MS * 2 ** (step - 1), MAX_BACKOFF_MS)
+  return cursorAutoContinueBackoffMs(attempt)
 }
 
 type TimerHandle = { cancel: () => void }
