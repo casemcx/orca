@@ -49,6 +49,7 @@ export function senderActivityBadge(
     case 'done':
     case 'idle':
     case 'monitoring':
+    case 'awaiting-reply':
       return 'idle'
     case 'blocked':
     case 'waiting':

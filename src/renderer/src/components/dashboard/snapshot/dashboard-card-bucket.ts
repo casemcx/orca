@@ -7,6 +7,7 @@ export function dashboardBucketForDotState(state: DashboardCardBaseDisplayState)
   switch (state) {
     case 'working':
     case 'monitoring':
+    case 'awaiting-reply':
       return 'working'
     case 'done':
       return 'done'

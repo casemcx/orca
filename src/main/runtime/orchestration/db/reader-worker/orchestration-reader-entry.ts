@@ -22,6 +22,7 @@ import {
   readPrints
 } from '../../../../bots/bot-items-linked-worker-print-reads'
 import { readWorkerDockReasons } from '../../dock/worker-dock-reasons'
+import { readOpenBotRequestHandles } from '../bot-requests/open-bot-request-handles-read'
 import type { OrchestrationDbConnection } from '../orchestration-db'
 import type {
   OrchestrationReaderRequest,
@@ -111,6 +112,8 @@ function runRead(
         reports: batchDispatchReports(connection, request.args.reportDispatchIds),
         reasons: readWorkerDockReasons(connection, request.args.reasonDispatchIds)
       }
+    case 'openBotRequestHandles':
+      return readOpenBotRequestHandles(connection, request.args.handles)
   }
 }
 

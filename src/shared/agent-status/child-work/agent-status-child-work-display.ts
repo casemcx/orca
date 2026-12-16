@@ -79,7 +79,7 @@ export function deriveAgentChildDisplayState(
   const foldInput = { leadState, childWorkLiveness: ownedLiveness, interrupted: false }
   const folded = foldAgentLeadStatus(foldInput)
   if (folded.stateName !== 'done') {
-    return folded.workingMode ?? folded.stateName
+    return folded.workingMode === 'monitoring' ? 'monitoring' : folded.stateName
   }
   return view.membership === 'live' ? 'idle' : SETTLED_DISPLAY_STATE[view.outcome ?? 'unknown']
 }

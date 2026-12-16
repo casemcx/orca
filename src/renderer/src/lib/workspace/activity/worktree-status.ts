@@ -55,6 +55,9 @@ const STATUS_LABELS: Record<WorktreeStatus, string> = {
   get monitoring() {
     return translate('workspace.activity.monitoring', 'Monitoring background tasks')
   },
+  get 'awaiting-reply'() {
+    return translate('workspace.activity.awaitingReply', 'Waiting for reply')
+  },
   get permission() {
     return translate('workspace.activity.permission', 'Needs permission')
   },
@@ -270,6 +273,7 @@ type ResolveWorktreeStatusArgs = {
   hasPermission: boolean
   hasLiveWorking: boolean
   hasLiveMonitoring?: boolean
+  hasLiveAwaitingReply?: boolean
   hasFailed?: boolean
   hasInterrupted?: boolean
   hasUnconfirmed?: boolean

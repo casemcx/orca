@@ -1635,10 +1635,12 @@
     },
     "agentSpinner": {
       "monitoring": "Arka plan görevleri izleniyor",
+      "awaitingReply": "Yanıt bekleniyor",
       "unconfirmed": "Doğrulanamadı"
     },
     "agentStateDot": {
       "monitoring": "Arka plan görevleri izleniyor",
+      "awaitingReply": "Yanıt bekleniyor",
       "unverifiable": "Yakın zamanda güncelleme yok"
     },
     "authFailedBannerActions": {
@@ -6378,6 +6380,7 @@
       "minutes_one": "{{count}}dk",
       "minutes_other": "{{count}}dk",
       "monitoring": "Arka plan görevlerini izliyor",
+      "awaitingReply": "Yanıt bekliyor",
       "stopping": "Durduruluyor…",
       "unconfirmed": "Doğrulanamadı",
       "unverifiable": "Yakın zamanda güncelleme yok",

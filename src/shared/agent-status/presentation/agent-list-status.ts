@@ -2,6 +2,7 @@
 export type AgentListStatus =
   | 'working'
   | 'monitoring'
+  | 'awaiting-reply'
   | 'blocked'
   | 'waiting'
   | 'interrupted'
@@ -25,11 +26,12 @@ export const AGENT_LIST_STATUS_RANK: Record<AgentListStatus, number> = {
   unconfirmed: 4,
   working: 5,
   monitoring: 6,
+  'awaiting-reply': 7,
   // A user's Stop is not news, so it follows live work, but it is not a finish either.
-  interrupted: 7,
-  unverifiable: 8,
-  done: 9,
-  idle: 10
+  interrupted: 8,
+  unverifiable: 9,
+  done: 10,
+  idle: 11
 }
 
 /** Waiting on the user, as desktop's rows and Needs You badge mean it; Failed and Couldn't confirm are outcomes. */

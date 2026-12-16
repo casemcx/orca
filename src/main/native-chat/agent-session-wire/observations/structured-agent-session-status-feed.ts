@@ -16,7 +16,10 @@ import {
   type StructuredAgentSessionStatusFeedDeps
 } from './structured-agent-session-status-feed-deps'
 import {
-  renamedStructuredStatusSummary,
+  createRetainedNotesPublisher,
+  resolveStatusFeedUsageLimitContinue
+} from './structured-agent-session-retained-notes'
+import {
   releasedStructuredStatusSummary,
   retainedStructuredStatusSummaries,
   structuredAgentSessionStatusSummary,
@@ -146,19 +149,18 @@ export class StructuredAgentSessionStatusFeed {
     this.publishRecordNotes(sessionId)
   }
 
-  publishRecordNotes(sessionId: string): void {
-    if (this.deps.sessions.has(sessionId)) {
-      this.publish(sessionId)
-      return
-    }
-    const publication = this.published.get(sessionId)
-    const summary =
-      publication && renamedStructuredStatusSummary(publication.summary, this.deps, sessionId)
-    if (publication && summary) {
-      this.published.set(sessionId, { ...publication, summary })
-      this.broadcast({ type: 'status', session: summary })
-    }
-  }
+  private readonly retainedNotes = createRetainedNotesPublisher({
+    deps: () => this.deps,
+    published: this.published,
+    publishLive: (id) => {
+      this.publish(id)
+    },
+    sink: this.sink.bind(this),
+    broadcast: this.broadcast
+  })
+  publishRecordNotes = (sessionId: string): void => this.retainedNotes.publishRecordNotes(sessionId)
+  publishBotReplyWait = (handles: readonly string[]): void =>
+    this.retainedNotes.publishBotReplyWait(handles)
 
   readPublished = (sessionId: string) => this.published.get(sessionId)?.summary
   /** The current work the published summary was read with; a live chat's, as of its last publish. */
@@ -189,17 +191,11 @@ export class StructuredAgentSessionStatusFeed {
   ): void {
     const record = this.deps.getConversation(sessionId)
     this.retireSettledChildrenOnNewTurn(sessionId, session, projection.acceptedSendKey)
-    const switchHold = this.deps.switchHoldsEnd?.(sessionId, projection.usageLimitCut) ?? false
-    const pendingSwitch = switchHold !== false && switchHold !== 'moved'
-    const usageLimitContinue = pendingSwitch
-      ? undefined
-      : this.deps.readUsageLimitContinue?.(sessionId, projection.usageLimitCut)
-    const switchHeld =
-      pendingSwitch ||
-      (switchHold === 'moved' &&
-        usageLimitContinue?.state === 'scheduled' &&
-        usageLimitContinue.limitedAccount === undefined &&
-        (usageLimitContinue.continueAt ?? usageLimitContinue.resetsAt) <= this.deps.now())
+    const { switchHold, switchHeld, usageLimitContinue } = resolveStatusFeedUsageLimitContinue(
+      this.deps,
+      sessionId,
+      projection.usageLimitCut
+    )
     const rawSummary = structuredAgentSessionStatusSummary({
       sessionId,
       session,
@@ -208,8 +204,9 @@ export class StructuredAgentSessionStatusFeed {
       record,
       state: projection.state,
       stopping: projection.stopping,
-      usageLimitContinue: switchHeld ? undefined : usageLimitContinue,
+      usageLimitContinue,
       runningPermissionMode: this.deps.runningPermissionMode?.(sessionId),
+      awaitsBotReply: this.deps.awaitsBotReply?.(sessionId) === true,
       childWork: this.childWorkFields(sessionId, session.params.provider),
       namingFailure: this.deps.namingFailure?.(sessionId),
       now: this.deps.now

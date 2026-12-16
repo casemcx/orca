@@ -59,6 +59,7 @@ export function structuredStatusSummariesEqual(
     a.turnOutcome === b.turnOutcome &&
     a.stopping === b.stopping &&
     a.awaitsAnswer === b.awaitsAnswer &&
+    a.awaitsBotReply === b.awaitsBotReply &&
     a.awaitsQuestion?.itemId === b.awaitsQuestion?.itemId &&
     a.awaitsQuestion?.text === b.awaitsQuestion?.text &&
     a.asyncQuestionsSkippedThrough === b.asyncQuestionsSkippedThrough &&
@@ -79,7 +80,8 @@ function isIdleHeldOpenByChildWork(summary: AgentSessionStatusSummary): boolean 
       structuredAgentSessionAgentStatus({
         status: summary.status,
         childWork: summary.children ?? summary.backgroundTasks,
-        turnOutcome: summary.turnOutcome
+        turnOutcome: summary.turnOutcome,
+        ...(summary.awaitsBotReply ? { awaitsBotReply: summary.awaitsBotReply } : {})
       })
     )
   )

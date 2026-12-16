@@ -40,6 +40,7 @@ import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import { hostAntigravityChatCanSwitchAccount } from '../../../antigravity/antigravity-chat-can-switch-account'
 import { acpAutoVersionFallbackAllowed } from '../../../acp/launch/acp-launch-registry'
 import type { StructuredAgentSessionStatusSink } from '../../../native-chat/agent-session-wire/observations/structured-agent-session-status-ownership'
+import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 
 type StructuredHostDeps = Exclude<
   Parameters<typeof installStructuredAgentSessionHost>[0],
@@ -253,6 +254,8 @@ export async function ensureRuntimeStructuredAgentSessionHost(
           ...context.workerTurnStopReportDeps,
           openExistingDb: () => context.getExistingOrchestrationDb()
         }),
+      awaitsBotReply: (sessionId) =>
+        context.getOrchestrationDbIfAvailable()?.openBotRequests.hasSession(sessionId) === true,
       // Re-read dispatch ownership each sweep; absence of a database cannot keep the worker alive.
       hasOpenDispatch: (record) =>
         structuredWorkerOwesWork(context.getOrchestrationDbIfAvailable(), record),
@@ -264,6 +267,12 @@ export async function ensureRuntimeStructuredAgentSessionHost(
   }, request).then(async () => {
     if (installs) {
       context.redriveRestoredStructuredMail()
+      if (context.teammateHomeBots().length > 0) {
+        const db = context.getExistingOrchestrationDb()
+        if (db && db.openBotRequests.size > 0) {
+          getStructuredAgentSessionHost()?.publishBotReplyWait(db.openBotRequests.handles())
+        }
+      }
     }
     await context.backfillBotBackgroundChats()
     if (installs) {

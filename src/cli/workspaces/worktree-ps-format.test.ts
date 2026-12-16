@@ -88,6 +88,15 @@ function firstLookWorkspaceCount(output: string): number | undefined {
   return rows.find((row) => row.area === 'workspaces')?.count
 }
 
+it('formats awaiting-reply workingMode distinctly from human waiting and foreground working', () => {
+  const output = psText(
+    psRow('/tmp/orca', {
+      agents: [{ ...AGENT, state: 'working', workingMode: 'awaiting-reply' }]
+    })
+  )
+  expect(output.split('\n')).toContain('agent claude waiting for a reply (--terminal term_a)')
+})
+
 it('does not split an emoji at the 240-code-unit cut', () => {
   const a238 = 'a'.repeat(238)
   expect(oneLine(`${a238}😀tail`)).toBe(`${a238}…`)

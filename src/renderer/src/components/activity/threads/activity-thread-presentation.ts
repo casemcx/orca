@@ -208,6 +208,11 @@ export function threadAgentStateLabel(thread: AgentPaneThread, t: Translate = tr
         'auto.components.activity.ActivityPrototypePage.state.monitoring',
         'Monitoring background tasks'
       )
+    case 'awaiting-reply':
+      return t(
+        'auto.components.activity.ActivityPrototypePage.state.awaitingReply',
+        'Waiting for reply'
+      )
     case 'blocked':
       return t('auto.components.activity.ActivityPrototypePage.state.blocked', 'Blocked')
     case 'waiting':
@@ -267,7 +272,8 @@ export function activityThreadRowCopy(
     responsePreview: thread.responsePreview
   })
   const liveState = threadCurrentState(thread)
-  const toolPreviewState = liveState === 'monitoring' ? null : liveState
+  const toolPreviewState =
+    liveState === 'monitoring' || liveState === 'awaiting-reply' ? null : liveState
   const state = activityThreadStatusId(thread)
   const needsAttention = agentListStatusNeedsYou(state)
   if (

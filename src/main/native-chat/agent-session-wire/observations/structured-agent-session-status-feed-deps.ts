@@ -48,6 +48,8 @@ export type StructuredAgentSessionStatusFeedDeps = {
   quietTurnEnd?: QuietTurnEnd
   /** See `StructuredAgentSessionHostDeps.isBotHome`. */
   isBotHome?: (workspaceId: string) => boolean
+  /** True while `open_bot_requests` holds an unsettled outgoing question or handoff from this chat. */
+  awaitsBotReply?: (sessionId: string) => boolean
   readUsageLimitContinue?: (
     id: string,
     cut: HostUsageLimitCut | null

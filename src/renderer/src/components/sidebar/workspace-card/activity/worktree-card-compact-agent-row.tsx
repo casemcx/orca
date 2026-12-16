@@ -55,7 +55,8 @@ export function getCompactAgentStatus(
     now,
     labels: {
       stopping: tr('components.native-chat.status.stopping', 'Stopping…'),
-      monitoring: agentStateLabel('monitoring', tr)
+      monitoring: agentStateLabel('monitoring', tr),
+      awaitingReply: agentStateLabel('awaiting-reply', tr)
     },
     ...(lastAssistantMessageOverride !== undefined
       ? { lastAssistantMessage: lastAssistantMessageOverride }

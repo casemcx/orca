@@ -54,7 +54,7 @@ export function selectPetAgentBaseAnimation({
     if (entry.state === 'blocked' || entry.state === 'waiting') {
       return 'waiting'
     }
-    if (entry.state === 'working' && entry.workingMode !== 'monitoring') {
+    if (entry.state === 'working' && entry.workingMode === undefined) {
       hasWorking = true
     } else if (
       entry.state === 'done' &&

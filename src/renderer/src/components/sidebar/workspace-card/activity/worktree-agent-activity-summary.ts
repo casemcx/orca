@@ -5,6 +5,7 @@ export type WorktreeAgentActivitySummary = {
   hasPermission: boolean
   hasLiveWorking: boolean
   hasLiveMonitoring: boolean
+  hasLiveAwaitingReply: boolean
   /** A fresh failed main agent, also while its subagents run; kept apart from clean done. */
   hasFailed: boolean
   /** Fresh interrupted completion, kept separate from clean done outcomes. */

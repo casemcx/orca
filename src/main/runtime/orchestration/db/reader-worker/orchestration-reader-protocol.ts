@@ -76,6 +76,10 @@ export type OrchestrationReads = {
       reasons: Map<string, string>
     }
   }
+  openBotRequestHandles: {
+    args: { handles?: readonly string[] }
+    value: string[]
+  }
 }
 
 export type OrchestrationReadName = keyof OrchestrationReads

@@ -58,8 +58,7 @@ export function patchDashboardSnapshotFromAgentStatus(
   const unseen =
     stateChanged && !restatesTurn ? isAgentTurnUnacknowledged(0, event.stateStartedAt) : card.unseen
   const dotState = event.state
-  const workingMode =
-    event.state === 'working' && event.workingMode === 'monitoring' ? event.workingMode : undefined
+  const workingMode = event.state === 'working' ? event.workingMode : undefined
   const bucket = dashboardBucketForDotState(
     dashboardCardBaseDisplayState({ dotState, workingMode, unseen })
   )

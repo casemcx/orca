@@ -28,7 +28,7 @@ export function agentStatusGroup(state: AgentDotState): AgentStatusGroup {
   if (rank < AGENT_LIST_STATUS_RANK.working) {
     return 'failed'
   }
-  if (rank <= AGENT_LIST_STATUS_RANK.monitoring) {
+  if (rank <= AGENT_LIST_STATUS_RANK['awaiting-reply']) {
     return 'working'
   }
   return state === 'idle' ? 'idle' : 'done'

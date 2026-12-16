@@ -20,7 +20,7 @@ export function compactAgentStatusLine(args: {
   state: AgentRowState
   presentation: ProgramStatusPresentation
   now: number
-  labels: { stopping: string; monitoring: string }
+  labels: { stopping: string; monitoring: string; awaitingReply?: string }
   lastAssistantMessage?: string
 }): string | null {
   const { entry, state, presentation } = args
@@ -43,9 +43,16 @@ export function compactAgentStatusLine(args: {
   if (stopping === 'stopping') {
     return args.labels.stopping
   }
-  // Why: the lead turn is over in monitoring, so its last tool line is stale; name the state instead.
+  // Why: the lead turn is over in monitoring/reply-wait, so its last tool line is stale.
   if (state === 'working' && entry.workingMode === 'monitoring') {
     return args.labels.monitoring
+  }
+  if (state === 'working' && entry.workingMode === 'awaiting-reply') {
+    return (
+      (args.lastAssistantMessage ?? entry.lastAssistantMessage?.trim()) ||
+      args.labels.awaitingReply ||
+      null
+    )
   }
   const toolPreview = formatAgentToolPreview(entry, state)
   if (toolPreview) {

@@ -256,7 +256,7 @@ export abstract class AgentHookServerModelWait extends AgentHookServerIngestNorm
     // Waiting on a person, or at rest: the next hook starts the stopwatch again.
     // A background task keeps the row working (monitoring) after the lead's turn is done.
     const status = this.state.lastStatusByPaneKey.get(paneKey)?.payload
-    if (status?.state !== 'working' || status.workingMode === 'monitoring') {
+    if (status?.state !== 'working' || status.workingMode !== undefined) {
       return this.endModelWait(paneKey)
     }
     if (wait.tools.size > 0 && this.batchingPanes.has(paneKey)) {

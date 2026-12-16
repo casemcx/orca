@@ -1681,10 +1681,12 @@
     },
     "agentSpinner": {
       "monitoring": "Monitorando tarefas em segundo plano",
+      "awaitingReply": "Aguardando resposta",
       "unconfirmed": "Não foi possível confirmar"
     },
     "agentStateDot": {
       "monitoring": "Monitorando tarefas em segundo plano",
+      "awaitingReply": "Aguardando resposta",
       "unverifiable": "Nenhuma atualização recente"
     },
     "authFailedBannerActions": {
@@ -6546,6 +6548,7 @@
       "minutes_one": "{{count}}m",
       "minutes_other": "{{count}}m",
       "monitoring": "Monitorando tarefas em segundo plano",
+      "awaitingReply": "Aguardando resposta",
       "stopping": "Parando…",
       "unconfirmed": "Não foi possível confirmar",
       "unverifiable": "Nenhuma atualização recente",

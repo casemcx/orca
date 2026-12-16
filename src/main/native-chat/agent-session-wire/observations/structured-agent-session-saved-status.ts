@@ -34,7 +34,8 @@ import { sliceAtCodeUnitLimit } from '../../../../shared/text/surrogate-safe-tex
 export function savedStructuredAgentSessionStatus(
   record: AgentSessionConversationView,
   markerAt?: number,
-  botSession = false
+  botSession = false,
+  awaitsBotReply = false
 ): AgentSessionStatusSummary {
   const turn = record.lastTurn
   const at = turn?.at ?? markerAt
@@ -53,6 +54,7 @@ export function savedStructuredAgentSessionStatus(
     runtimePermission: null,
     ...(reply ? { lastAssistantMessage: reply } : {}),
     ...(outcome ? { turnOutcome: outcome } : {}),
+    ...(awaitsBotReply ? { awaitsBotReply: true as const } : {}),
     ...(at !== undefined ? { statusStartedAt: at } : {}),
     ...(model ? { model } : {}),
     ...(isAgentSessionInteractionMode(interactionMode) ? { interactionMode } : {}),
@@ -160,6 +162,7 @@ export function createSavedStructuredStatusGroup(
     sessions: ReadonlyMap<string, unknown>
     statusSink?: () => StructuredAgentSessionStatusSink | undefined
     isBotHome?: (workspaceId: string) => boolean
+    awaitsBotReply?: (sessionId: string) => boolean
   },
   published: Map<string, StatusPublication>,
   sink: (
@@ -182,7 +185,8 @@ export function createSavedStructuredStatusGroup(
       record,
       markerAt,
       deps.isBotHome?.(record.location.workspaceId) === true ||
-        isBotGroupMemberSession(record.sessionId)
+        isBotGroupMemberSession(record.sessionId),
+      deps.awaitsBotReply?.(record.sessionId) === true
     )
     published.set(record.sessionId, { summary, firstInputSubmissionKey: null })
     if (summary.status !== null) {

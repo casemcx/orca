@@ -228,6 +228,7 @@ function resolveMemoizedStatus(
     hasPermission: flags.hasPermission,
     hasLiveWorking: flags.hasLiveWorking,
     hasLiveMonitoring: flags.hasLiveMonitoring,
+    hasLiveAwaitingReply: flags.hasLiveAwaitingReply,
     hasFailed: flags.hasFailed,
     hasInterrupted: flags.hasInterrupted,
     hasUnconfirmed: flags.hasUnconfirmed,

@@ -277,8 +277,12 @@ function workingHostObservedAt(tab: unknown): { observedAt: number; monitoring: 
     return null
   }
   const status = tab.agentStatus
-  // Restored and sleeping rows keep identity only, matching what local keep-awake ignores.
-  if (status.restoredUnconfirmed === true || status.paneSleep) {
+  // Restored, sleeping, and passive bot-reply waits do not hold local sleep assertions.
+  if (
+    status.restoredUnconfirmed === true ||
+    status.paneSleep ||
+    (status.state === 'working' && status.workingMode === 'awaiting-reply')
+  ) {
     return null
   }
   const monitoring = status.state === 'working' && status.workingMode === 'monitoring'

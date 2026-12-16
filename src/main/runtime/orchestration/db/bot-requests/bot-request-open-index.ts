@@ -2,6 +2,16 @@
 import type Database from '../../../../sqlite/sync-database'
 
 const OPEN_PURPOSES = "('question', 'handoff')"
+const OPEN_BOT_REQUEST_NOTICE_FN = 'orca_open_bot_request_changed'
+const TEMP_NOTICE_TRIGGERS_SQL = `
+  SELECT ${OPEN_BOT_REQUEST_NOTICE_FN}('seed', from_handle) FROM main.open_bot_requests;
+  CREATE TEMP TRIGGER IF NOT EXISTS orca_open_bot_requests_ins_notice
+  AFTER INSERT ON main.open_bot_requests
+  BEGIN SELECT ${OPEN_BOT_REQUEST_NOTICE_FN}('ins', NEW.from_handle); END;
+  CREATE TEMP TRIGGER IF NOT EXISTS orca_open_bot_requests_del_notice
+  AFTER DELETE ON main.open_bot_requests
+  BEGIN SELECT ${OPEN_BOT_REQUEST_NOTICE_FN}('del', OLD.from_handle); END;
+`
 const TRIGGERS_SQL = `
   CREATE INDEX IF NOT EXISTS idx_open_bot_requests_msg ON open_bot_requests(message_id);
   CREATE TRIGGER IF NOT EXISTS trg_open_bot_requests_req_ins AFTER INSERT ON bot_requests
@@ -19,7 +29,23 @@ const TRIGGERS_SQL = `
 `
 
 /** Installs and backfills `open_bot_requests` once after migrations (never scans `messages` or repeats on reopen). */
-export function installOpenBotRequestsSchema(db: Database.Database): void {
+export function installOpenBotRequestsSchema(
+  db: Database.Database,
+  onEvent?: (kind: 'seed' | 'ins' | 'del', fromHandle: string) => void
+): void {
+  const tempTriggersSql = onEvent ? TEMP_NOTICE_TRIGGERS_SQL : ''
+  if (onEvent) {
+    db.function(OPEN_BOT_REQUEST_NOTICE_FN, (kind: unknown, fromHandle: unknown) => {
+      if ((kind === 'seed' || kind === 'ins' || kind === 'del') && typeof fromHandle === 'string') {
+        try {
+          onEvent(kind, fromHandle)
+        } catch (error) {
+          console.warn('[orchestration] open bot request notice failed', error)
+        }
+      }
+      return null
+    })
+  }
   const rows = db
     .prepare(
       "SELECT name, sql FROM sqlite_master WHERE name IN ('open_bot_requests', 'trg_open_bot_requests_msg_ins')"
@@ -39,7 +65,7 @@ export function installOpenBotRequestsSchema(db: Database.Database): void {
       db.exec(`
         CREATE TABLE IF NOT EXISTS open_bot_requests (from_handle TEXT NOT NULL, message_id TEXT NOT NULL, PRIMARY KEY (from_handle, message_id)) WITHOUT ROWID;
         INSERT OR IGNORE INTO open_bot_requests(from_handle, message_id) SELECT m.from_handle, br.message_id FROM bot_requests AS br JOIN messages AS m ON m.id = br.message_id WHERE br.purpose IN ${OPEN_PURPOSES} AND NOT EXISTS (SELECT 1 FROM bot_request_outcomes AS o WHERE o.message_id = br.message_id);
-        ${repair}${TRIGGERS_SQL}
+        ${repair}${TRIGGERS_SQL}${tempTriggersSql}
       `)
       db.exec('COMMIT')
     } catch (error) {
@@ -48,5 +74,5 @@ export function installOpenBotRequestsSchema(db: Database.Database): void {
     }
     return
   }
-  db.exec(`${repair}${TRIGGERS_SQL}`)
+  db.exec(`${repair}${TRIGGERS_SQL}${tempTriggersSql}`)
 }

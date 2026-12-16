@@ -7,6 +7,7 @@ import type { AgentActivityOrchestrationResult } from '../../../../shared/rpc-co
 import { createAgentOrchestrationChangeNotice } from './agent-orchestration-change-notice'
 import { AgentOrchestrationSnapshotRevision } from './agent-orchestration-snapshot-revision'
 import { retireStrandedWorkerMailMonitor } from '../../orchestration/workers/reports/unread-worker-mail-bounce'
+import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 
 // Keyed by runtime, not a field: the database can open while the runtime is still constructing.
 const runtimesWatchingAutoReleaseSetting = new WeakSet<object>()
@@ -62,6 +63,11 @@ export abstract class OrcaRuntimeWithOrchestrationDatabaseBinding extends OrcaRu
         getWorkerTerminalAutoReleaseScheduler(this).rearm()
       }
     }
+    db.openBotRequests.watch((handles) => {
+      if (this._orchestrationDb === db) {
+        getStructuredAgentSessionHost()?.publishBotReplyWait(handles)
+      }
+    })
     db.sessionWorkersListener = (sessionId) => {
       this.notifier?.orchestrationSessionWorkersChanged?.(sessionId)
       this.emitClientEvent({ type: 'orchestrationSessionWorkersChanged', sessionId })

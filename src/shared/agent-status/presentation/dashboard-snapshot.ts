@@ -29,15 +29,15 @@ export const DASHBOARD_MAX_MAP_WORKSPACES = 2_000
 /** Kept distinct from `bucket` so attention cards retain their precise dot state. */
 export type DashboardCardDotState = 'working' | 'blocked' | 'waiting' | 'done' | 'idle'
 export type DashboardCardVerdict = NonNullable<ReturnType<typeof agentVerdictDisplayMark>>
-export type DashboardCardBaseDisplayState = DashboardCardDotState | 'monitoring'
+export type DashboardCardBaseDisplayState = DashboardCardDotState | 'monitoring' | 'awaiting-reply'
 export type DashboardCardDisplayState = DashboardCardBaseDisplayState | DashboardCardVerdict
 
 /** Completed agents stay green until acknowledged, then settle into gray idle. */
 export function dashboardCardBaseDisplayState(
   card: Pick<DashboardCard, 'dotState' | 'workingMode' | 'unseen'>
 ): DashboardCardBaseDisplayState {
-  if (card.dotState === 'working' && card.workingMode === 'monitoring') {
-    return 'monitoring'
+  if (card.dotState === 'working' && card.workingMode) {
+    return card.workingMode
   }
   return card.dotState === 'done' && !card.unseen ? 'idle' : card.dotState
 }

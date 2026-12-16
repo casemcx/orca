@@ -36,6 +36,7 @@ import { agentListPreview } from './agent-list-row-text'
 const GLYPH_STATUS: Record<AgentDotState, AgentSpinnerStatus> = {
   working: 'working',
   monitoring: 'monitoring',
+  'awaiting-reply': 'awaiting-reply',
   blocked: 'blocked',
   waiting: 'waiting',
   permission: 'permission',
@@ -182,7 +183,10 @@ export const MobileAgentListRow = memo(function MobileAgentListRow(props: {
       : row.dotState === 'permission'
         ? t('agents.sections.needsYou', 'Needs you')
         : agentStateLabel(row.dotState, t)
-  const spokenState = row.dotState === 'monitoring' ? agentStateLabel(row.dotState, t) : stateWord
+  const spokenState =
+    row.dotState === 'monitoring' || row.dotState === 'awaiting-reply'
+      ? agentStateLabel(row.dotState, t)
+      : stateWord
   const place = [
     props.footer === 'agent' ? formatAgentTypeLabel(agent.agentType) : row.entry.workspaceName,
     row.entry.executionHost?.label,

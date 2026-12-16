@@ -4,6 +4,7 @@ import { AgentStateDot, agentStateLabel, type AgentDotState } from './AgentState
 const ALL_STATES: AgentDotState[] = [
   'working',
   'monitoring',
+  'awaiting-reply',
   'blocked',
   'waiting',
   'permission',

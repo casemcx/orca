@@ -138,6 +138,7 @@ export function projectStatus(
     turnOutcome: summary.turnOutcome,
     ...(summary.stopping ? { stopping: summary.stopping } : {}),
     ...(summary.awaitsAnswer ? { awaitsAnswer: summary.awaitsAnswer } : {}),
+    ...(summary.awaitsBotReply ? { awaitsBotReply: summary.awaitsBotReply } : {}),
     ...(summary.attentionAsksOnlyQuestions
       ? { attentionAsksOnlyQuestions: summary.attentionAsksOnlyQuestions }
       : {})

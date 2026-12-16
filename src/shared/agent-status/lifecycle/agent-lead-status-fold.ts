@@ -6,6 +6,8 @@ export type AgentLeadStatusFoldInput = {
   /** Lead state wins except human-waiting children outrank working. */
   leadState: AgentStatusState
   childWorkLiveness: AgentChildWorkLiveness
+  /** Open outgoing bot question/handoff; yields `awaiting-reply` only after own and child work finish. */
+  awaitsBotReply?: boolean
 }
 
 export type AgentLeadStatusResolution = {
@@ -38,6 +40,9 @@ export function foldAgentLeadStatus(input: AgentLeadStatusFoldInput): AgentLeadS
   if (input.childWorkLiveness === 'monitoring') {
     return { stateName: 'working', workingMode: 'monitoring' }
   }
+  if (input.awaitsBotReply) {
+    return { stateName: 'working', workingMode: 'awaiting-reply' }
+  }
   return { stateName: 'done' }
 }
 
@@ -47,7 +52,11 @@ export function heldTurnCountsAsFinished(
   outcome: AgentMainAgentStatus['outcome'],
   selfStarted: boolean
 ): boolean {
-  return outcome === 'failure' || (resolution.workingMode === 'monitoring' && !selfStarted)
+  return (
+    outcome === 'failure' ||
+    resolution.workingMode === 'awaiting-reply' ||
+    (resolution.workingMode === 'monitoring' && !selfStarted)
+  )
 }
 
 /** Derive child-held status from lead and combined states; storing it could contradict either fact. */
@@ -73,12 +82,12 @@ export function isLeadDoneUnderMonitoring(row: {
   )
 }
 
-/** Accrue working time except watch loops; waits accrue none. Read combined state for older hosts. Monitoring stays live for lifecycle gates despite accruing no time. */
+/** Accrue working time except watch loops and reply waits; waits accrue none. Read combined state for older hosts. */
 export function isAgentTimeAccruing(row: {
   state: AgentStatusState
   workingMode?: AgentWorkingMode
 }): boolean {
-  return row.state === 'working' && row.workingMode !== 'monitoring'
+  return row.state === 'working' && row.workingMode === undefined
 }
 
 /** Same lead state retains its start clock; a changed state starts now unless the caller supplies a known restored/journal time. */

@@ -1681,10 +1681,12 @@
     },
     "agentSpinner": {
       "monitoring": "Surveillance des tâches en arrière-plan",
+      "awaitingReply": "En attente de réponse",
       "unconfirmed": "Impossible de confirmer"
     },
     "agentStateDot": {
       "monitoring": "Surveillance des tâches en arrière-plan",
+      "awaitingReply": "En attente de réponse",
       "unverifiable": "Aucune mise à jour récente"
     },
     "authFailedBannerActions": {
@@ -6546,6 +6548,7 @@
       "minutes_one": "{{count}} m",
       "minutes_other": "{{count}} m",
       "monitoring": "Surveillance des tâches en arrière-plan",
+      "awaitingReply": "En attente de réponse",
       "stopping": "Arrêt en cours…",
       "unconfirmed": "Impossible de confirmer",
       "unverifiable": "Aucune mise à jour récente",

@@ -89,7 +89,9 @@ export function liveAgentStatusOf(
   if (entry.state !== 'working') {
     return 'permission'
   }
-  return entry.workingMode === 'monitoring' ? 'monitoring' : 'working'
+  return entry.workingMode === 'monitoring' || entry.workingMode === 'awaiting-reply'
+    ? 'monitoring'
+    : 'working'
 }
 
 export function strongerLiveAgentStatus(

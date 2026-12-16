@@ -25,6 +25,7 @@ export function mobileSessionTabStopKind(
     case 'blocked':
     case 'permission':
       return 'waiting'
+    case 'awaiting-reply':
     case 'done':
     case 'failed':
     case 'idle':

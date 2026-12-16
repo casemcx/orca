@@ -73,9 +73,15 @@ export function resolveRecentWorkspaceTabStatus(
     const hasForegroundWork = panes.some(
       (pane) =>
         resolveAttention([pane], now).cls === 3 &&
-        (pane.kind === 'title' || pane.entry.workingMode !== 'monitoring')
+        (pane.kind === 'title' || pane.entry.workingMode === undefined)
     )
-    return hasForegroundWork ? 'working' : 'monitoring'
+    if (hasForegroundWork) {
+      return 'working'
+    }
+    const hasMonitoring = panes.some(
+      (pane) => pane.kind !== 'title' && pane.entry.workingMode === 'monitoring'
+    )
+    return hasMonitoring ? 'monitoring' : 'awaiting-reply'
   }
   if (verdicts.has('unconfirmed')) {
     return 'unconfirmed'

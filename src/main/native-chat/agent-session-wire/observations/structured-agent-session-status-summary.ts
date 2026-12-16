@@ -37,6 +37,7 @@ export function structuredAgentSessionStatusSummary({
   starting,
   usageLimitContinue,
   runningPermissionMode,
+  awaitsBotReply,
   childWork,
   namingFailure,
   now
@@ -56,6 +57,7 @@ export function structuredAgentSessionStatusSummary({
   starting?: boolean
   usageLimitContinue?: AgentSessionStatusSummary['usageLimitContinue']
   runningPermissionMode?: string
+  awaitsBotReply?: boolean
   stopping: boolean
   childWork: Pick<AgentSessionStatusSummary, 'children' | 'backgroundTasks'>
   namingFailure: StructuredChatNamingFailure | undefined
@@ -92,6 +94,7 @@ export function structuredAgentSessionStatusSummary({
     ...(structuredAgentSessionAwaitsAnswer(openAsyncQuestion, skippedThrough)
       ? { awaitsAnswer: true as const, awaitsQuestion: openAsyncQuestion }
       : {}),
+    ...(awaitsBotReply ? { awaitsBotReply: true as const } : {}),
     ...(skippedThrough ? { asyncQuestionsSkippedThrough: skippedThrough } : {}),
     runtimePermission: structuredAgentSessionRuntimePermission(session.child ?? undefined),
     // Only a working session is still being stopped; any other status already ended that work.
@@ -181,7 +184,10 @@ export function structuredSummaryConversationNaming(
 
 export function renamedStructuredStatusSummary(
   previous: AgentSessionStatusSummary,
-  deps: Pick<StructuredAgentSessionStatusFeedDeps, 'getConversation' | 'namingFailure'>,
+  deps: Pick<
+    StructuredAgentSessionStatusFeedDeps,
+    'getConversation' | 'namingFailure' | 'awaitsBotReply'
+  >,
   sessionId: string
 ): AgentSessionStatusSummary | null {
   const record = deps.getConversation(sessionId)
@@ -191,6 +197,7 @@ export function renamedStructuredStatusSummary(
     conversationNameSource: _source,
     forkedFrom: _forkedFrom,
     sleptAt: _sleptAt,
+    awaitsBotReply: prevAwaitsBotReply,
     model: prevModel,
     effort: prevEffort,
     fastMode: prevFastMode,
@@ -198,6 +205,9 @@ export function renamedStructuredStatusSummary(
     interactionMode: prevInteractionMode,
     ...rest
   } = previous
+  const awaitsBotReply = deps.awaitsBotReply
+    ? deps.awaitsBotReply(sessionId)
+    : prevAwaitsBotReply === true
   const model = record
     ? normalizeOptionalField(record.options?.model, AGENT_MODEL_MAX_LENGTH)
     : prevModel
@@ -213,6 +223,7 @@ export function renamedStructuredStatusSummary(
     ...rest,
     ...structuredSummaryConversationNaming(record, deps.namingFailure?.(sessionId)),
     ...(typeof record?.sleptAt === 'number' ? { sleptAt: record.sleptAt } : {}),
+    ...(awaitsBotReply ? { awaitsBotReply: true as const } : {}),
     ...(model ? { model } : {}),
     ...(effort ? { effort } : {}),
     ...(fastMode ? { fastMode } : {}),

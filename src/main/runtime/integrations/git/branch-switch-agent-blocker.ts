@@ -38,7 +38,12 @@ type BlockerArgs = {
 
 /** A busy agent of this host whose workspace is the checkout or a folder inside it. */
 function isBusyInCheckout(row: AgentSwitchRow, args: BlockerArgs): boolean {
-  if (row.state === 'done' || row.restoredUnconfirmed === true || row.providerSessionOnly) {
+  if (
+    row.state === 'done' ||
+    row.workingMode === 'awaiting-reply' ||
+    row.restoredUnconfirmed === true ||
+    row.providerSessionOnly
+  ) {
     return false
   }
   // Relayed rows describe another machine's checkout, even when the path text matches.

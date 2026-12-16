@@ -7,8 +7,9 @@ const LANE_URGENCY: Partial<Record<WorktreeStatus, number>> = {
   failed: 1,
   working: 2,
   monitoring: 3,
-  unconfirmed: 4,
-  interrupted: 5
+  'awaiting-reply': 4,
+  unconfirmed: 5,
+  interrupted: 6
 }
 
 /** The lane status collapsed descendants would claim: needs you, then failed, then working. */

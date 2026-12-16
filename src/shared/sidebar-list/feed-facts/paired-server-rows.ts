@@ -226,7 +226,10 @@ const ServerWorktreePsRowSchema = lazyZodSchema(() =>
 )
 
 function reportedActivity(row: z.infer<typeof ServerWorktreePsRowSchema>): HostReportedActivity {
-  const working = row.workingMode === 'monitoring' ? 'monitoring' : 'working'
+  const working =
+    row.workingMode === 'monitoring' || row.workingMode === 'awaiting-reply'
+      ? 'monitoring'
+      : 'working'
   return {
     terminal:
       (row.liveTerminalCount ?? 0) > 0

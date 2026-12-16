@@ -261,6 +261,9 @@ export type AgentSessionStatusSummary = {
   /** The agent asked a question its turn does not wait on (Codex's async question), and the person
    *  has not answered it yet. Turn status is unchanged; only the lead state shows it. Older hosts omit it. */
   awaitsAnswer?: true
+  /** An outgoing bot question or handoff from this chat (or its /clear root) still has no outcome.
+   *  Turn status is unchanged; folded status reads `awaiting-reply` once foreground work settles. Older hosts omit it. */
+  awaitsBotReply?: true
   /** The question `awaitsAnswer` waits on, so a client that has not loaded its row can still show
    *  it and Skip it. Older hosts omit it. */
   awaitsQuestion?: AgentSessionAwaitedQuestion

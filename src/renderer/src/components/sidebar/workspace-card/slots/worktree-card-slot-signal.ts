@@ -5,8 +5,13 @@ import { lastEnteredDoneAt } from '@/components/dashboard/rows/agent-finished-ti
 /** What one agent line means for the experimental card, in slot priority order. */
 export type SlotLineKind = 'needs' | 'failed' | 'unread' | 'working' | 'seen' | 'idle'
 
-/** `monitoring`: working, but watching rather than taking turns; drawn with its own glyph. */
-export type SlotLineSignal = { kind: SlotLineKind; at: number | null; monitoring?: boolean }
+/** `monitoring`/`awaitingReply`: passive in-flight states drawn without a foreground spinner. */
+export type SlotLineSignal = {
+  kind: SlotLineKind
+  at: number | null
+  monitoring?: boolean
+  awaitingReply?: boolean
+}
 
 /** One right-hand slot: the first exception that applies, otherwise a time, or quiet. */
 export type SlotSignal =
@@ -35,7 +40,7 @@ export function classifySlotLine(args: {
   if (dotState === 'failed') {
     return 'failed'
   }
-  if (dotState === 'working' || dotState === 'monitoring') {
+  if (dotState === 'working' || dotState === 'monitoring' || dotState === 'awaiting-reply') {
     return 'working'
   }
   if (dotState === 'done' || dotState === 'interrupted' || dotState === 'unconfirmed') {

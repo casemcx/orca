@@ -97,7 +97,7 @@ export function resolveNativeChatHookState(
   if (!entry || !isAgentStatusFresh(entry, now)) {
     return null
   }
-  return entry.state === 'working' && entry.workingMode === 'monitoring' ? null : entry.state
+  return entry.state === 'working' && entry.workingMode !== undefined ? null : entry.state
 }
 
 /** Only children started in this parent epoch may delay settlement; missed stops and reused panes leave stale roster entries. */

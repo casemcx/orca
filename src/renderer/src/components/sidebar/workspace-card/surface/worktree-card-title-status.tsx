@@ -314,7 +314,7 @@ export function WorktreeCardTitleStatusProvider({
       childWorking = true
       break
     }
-    if (childStatus === 'monitoring') {
+    if (childStatus === 'monitoring' || childStatus === 'awaiting-reply') {
       childMonitoring = true
     }
   }
@@ -324,7 +324,9 @@ export function WorktreeCardTitleStatusProvider({
       signals.allSignals.some((s) => s.kind === 'working' && !s.monitoring))
   const ownMonitoring =
     trackOwnWorktreeStatus &&
-    (ownWorktreeStatus === 'monitoring' || signals.allSignals.some((s) => s.kind === 'working'))
+    (ownWorktreeStatus === 'monitoring' ||
+      ownWorktreeStatus === 'awaiting-reply' ||
+      signals.allSignals.some((s) => s.kind === 'working'))
   const liveWork: TitleStatus['liveWork'] =
     ownWorking ||
     childWorking ||

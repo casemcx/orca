@@ -1,4 +1,4 @@
-import { Activity, MessageCircleQuestion } from 'lucide-react-native'
+import { Activity, Clock, MessageCircleQuestion } from 'lucide-react-native'
 import { Animated, View, type ViewStyle } from 'react-native'
 import { agentStateLabel, type AgentDotState } from '../../worktree/agent-lineage/agent-row-display'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
@@ -16,7 +16,13 @@ const dotColors = (
 ): Record<
   Exclude<
     AgentDotState,
-    'working' | 'monitoring' | 'blocked' | 'waiting' | 'permission' | 'unverifiable'
+    | 'working'
+    | 'monitoring'
+    | 'awaiting-reply'
+    | 'blocked'
+    | 'waiting'
+    | 'permission'
+    | 'unverifiable'
   >,
   string
 > => ({
@@ -134,6 +140,21 @@ export function AgentStateDot({
         }
       >
         <Activity size={size} color={colors.agentWorking} />
+      </View>
+    )
+  }
+
+  if (state === 'awaiting-reply') {
+    return (
+      <View
+        {...hidden}
+        accessible={!decorative}
+        style={wrapperStyle}
+        accessibilityLabel={
+          decorative ? undefined : t('components.agentStateDot.awaitingReply', 'Waiting for reply')
+        }
+      >
+        <Clock size={size} color={colors.agentWorking} />
       </View>
     )
   }

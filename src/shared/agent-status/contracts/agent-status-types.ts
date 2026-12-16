@@ -30,7 +30,7 @@ import {
 
 export const AGENT_STATUS_STATES = ['working', 'blocked', 'waiting', 'done'] as const
 export type AgentStatusState = (typeof AGENT_STATUS_STATES)[number]
-export type AgentWorkingMode = 'monitoring'
+export type AgentWorkingMode = 'monitoring' | 'awaiting-reply'
 
 // Accept custom nonempty agent names; the well-known TerminalAgent/unknown union is only a pattern-matching convenience.
 export type WellKnownAgentType = TerminalAgent | 'unknown'
@@ -322,7 +322,11 @@ function normalizeAgentStatusObject(parsed: unknown): ParsedAgentStatusPayload |
   }
   return {
     state: state as AgentStatusState,
-    workingMode: state === 'working' && obj.workingMode === 'monitoring' ? 'monitoring' : undefined,
+    workingMode:
+      state === 'working' &&
+      (obj.workingMode === 'monitoring' || obj.workingMode === 'awaiting-reply')
+        ? obj.workingMode
+        : undefined,
     prompt: normalizePromptField(obj.prompt),
     // Why: normalize like the other single-line fields so embedded newlines (e.g. `agentType: "claude\nrogue"`) can't break single-line UI and equality checks.
     agentType: normalizeOptionalField(obj.agentType, AGENT_TYPE_MAX_LENGTH),

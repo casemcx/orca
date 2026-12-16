@@ -52,7 +52,10 @@ export function ago(at: number | undefined, now: number): string | null {
   return hours < 48 ? `${hours}h ago` : `${Math.round(hours / 24)}d ago`
 }
 
-export function agentStateWords(state: string): string {
+export function agentStateWords(state: string, workingMode?: string): string {
+  if (state === 'working' && workingMode === 'awaiting-reply') {
+    return 'waiting for a reply'
+  }
   return AGENT_STATE_WORDS[state] ?? state
 }
 
@@ -98,7 +101,7 @@ function agentLines(agent: RuntimeWorktreePsSummary['agents'][number], now: numb
   const state =
     !agent.address && agent.hasLivePty
       ? 'open, no handle yet'
-      : (AGENT_STATE_WORDS[agent.state] ?? agent.state)
+      : agentStateWords(agent.state, agent.workingMode)
   const when = ago(agent.updatedAt, now)
   const address = agent.address ? ` (--terminal ${agent.address})` : ''
   const asked = oneLine(agent.prompt)

@@ -19,6 +19,7 @@ import { lazyZodSchema } from '../schema/lazy-zod-schema'
 const DOT_STATES = hostUnionArms<AgentDotState>({
   working: true,
   monitoring: true,
+  'awaiting-reply': true,
   blocked: true,
   waiting: true,
   interrupted: true,

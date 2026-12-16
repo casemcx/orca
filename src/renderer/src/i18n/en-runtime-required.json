@@ -3789,6 +3789,8 @@
       "agentCount_one": "{{count}} agent",
       "agentCount_other": "{{count}} agents",
       "allInState": {
+        "awaitingReply_one": "{{count}} agent waiting for reply",
+        "awaitingReply_other": "All {{count}} agents waiting for reply",
         "blocked_one": "{{count}} agent blocked",
         "blocked_other": "All {{count}} agents blocked",
         "done_one": "{{count}} agent done",
@@ -3813,6 +3815,8 @@
         "working_other": "All {{count}} agents working"
       },
       "stateCount": {
+        "awaitingReply_one": "{{count}} waiting for reply",
+        "awaitingReply_other": "{{count}} waiting for reply",
         "blocked_one": "{{count}} blocked",
         "blocked_other": "{{count}} blocked",
         "done_one": "{{count}} done",

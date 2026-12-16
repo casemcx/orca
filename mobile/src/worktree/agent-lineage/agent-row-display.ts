@@ -32,7 +32,11 @@ export function agentDotState(
     return resolveDecayedAgentRowState(row, row.hasLivePty === true)
   }
   if (row.state === 'working') {
-    return row.workingMode === 'monitoring' ? 'monitoring' : 'working'
+    return row.workingMode === 'monitoring'
+      ? 'monitoring'
+      : row.workingMode === 'awaiting-reply'
+        ? 'awaiting-reply'
+        : 'working'
   }
   return row.state === 'blocked' || row.state === 'waiting' ? row.state : 'idle'
 }
@@ -44,6 +48,8 @@ export function agentStateLabel(state: AgentDotState, t: Translate): string {
       return t('worktree.agentRowDisplay.working', 'Working')
     case 'monitoring':
       return t('worktree.agentRowDisplay.monitoring', 'Monitoring background tasks')
+    case 'awaiting-reply':
+      return t('worktree.agentRowDisplay.awaitingReply', 'Waiting for reply')
     case 'blocked':
       return t('worktree.agentRowDisplay.blocked', 'Blocked')
     case 'waiting':

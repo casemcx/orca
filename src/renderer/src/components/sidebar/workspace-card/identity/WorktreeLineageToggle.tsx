@@ -22,6 +22,7 @@ const STATUS_ORDER: readonly WorktreeStatus[] = [
   'failed',
   'working',
   'monitoring',
+  'awaiting-reply',
   'unconfirmed',
   'interrupted'
 ]

@@ -332,6 +332,8 @@ export type StructuredAgentSessionHostDeps = {
   quietTurnEnd?: QuietTurnEnd
   /** Whether a workspace is a bot's home, whose quiet-marker answers previews skip; absent: none is. */
   isBotHome?: (workspaceId: string) => boolean
+  /** True while `open_bot_requests` holds an unsettled outgoing question or handoff from this chat. */
+  awaitsBotReply?: (sessionId: string) => boolean
   /** Whether a teammate's own workspace in a shared agent's Home holds the chat's tab, which this
    *  host's tab table never records; absent: none does. */
   teammateListsChat?: (sessionId: string, workspaceId: string) => boolean

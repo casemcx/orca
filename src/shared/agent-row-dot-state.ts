@@ -14,7 +14,11 @@ export function agentRowDotState(
 ): AgentDotState {
   switch (state) {
     case 'working':
-      return workingMode === 'monitoring' ? 'monitoring' : 'working'
+      return workingMode === 'monitoring'
+        ? 'monitoring'
+        : workingMode === 'awaiting-reply'
+          ? 'awaiting-reply'
+          : 'working'
     case 'blocked':
     case 'waiting':
     case 'done':

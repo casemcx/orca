@@ -34,6 +34,7 @@ function dotStatus(dot: NonNullable<AgentMessageSenderView['dot']>): WorktreeSta
       return 'unconfirmed'
     case 'working':
     case 'monitoring':
+    case 'awaiting-reply':
     case 'interrupted':
     case 'failed':
     case 'done':
@@ -64,6 +65,7 @@ function workerStatusGroup(status: WorktreeStatus): SessionWorkerStatusGroup {
       return 'needsYou'
     case 'working':
     case 'monitoring':
+    case 'awaiting-reply':
       return 'working'
     case 'failed':
       return 'failed'

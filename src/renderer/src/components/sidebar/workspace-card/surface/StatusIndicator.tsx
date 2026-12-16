@@ -1,5 +1,5 @@
 import React from 'react'
-import { Activity } from 'lucide-react'
+import { Activity, Clock } from 'lucide-react'
 import { cn } from '@/lib/class-names'
 import { AgentQuestionIcon } from '@/components/agent/status/AgentQuestionIcon'
 import { AgentStateDot } from '@/components/agent/status/AgentStateDot'
@@ -22,6 +22,7 @@ type StatusIndicatorProps = Omit<React.ComponentProps<'span'>, 'title'> & {
 const AGENT_STATUS_TOOLTIP_STATUSES = new Set<Status>([
   'working',
   'monitoring',
+  'awaiting-reply',
   'permission',
   'failed',
   'interrupted',
@@ -32,6 +33,7 @@ const AGENT_STATUS_TOOLTIP_STATUSES = new Set<Status>([
 // Glyphs whose ink isn't the default 8px dot; lineage connectors keep a fixed gap from the ink.
 const STATUS_GLYPH_INK: Partial<Record<Status, 'question' | 'activity' | 'small'>> = {
   monitoring: 'activity',
+  'awaiting-reply': 'activity',
   permission: 'question',
   unconfirmed: 'question',
   failed: 'small',
@@ -68,6 +70,16 @@ const StatusIndicator = React.memo(function StatusIndicator({
         {...rest}
       >
         <Activity className="size-3 text-agent-working-text" strokeWidth={2.4} aria-hidden="true" />
+      </span>
+    )
+  } else if (status === 'awaiting-reply') {
+    indicator = (
+      <span
+        className={cn('inline-flex h-3 w-3 shrink-0 items-center justify-center', className)}
+        data-status-glyph-ink={glyphInk}
+        {...rest}
+      >
+        <Clock className="size-3 text-agent-working-text" strokeWidth={2.2} aria-hidden="true" />
       </span>
     )
   } else if (status === 'failed') {

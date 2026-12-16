@@ -28,6 +28,7 @@ import {
   readPrints
 } from '../../../../bots/bot-items-linked-worker-print-reads'
 import { readWorkerDockReasons } from '../../dock/worker-dock-reasons'
+import { readOpenBotRequestHandles } from '../bot-requests/open-bot-request-handles-read'
 import type { OrchestrationDbConnection } from '../orchestration-db'
 import type {
   OrchestrationReadName,
@@ -80,7 +81,8 @@ const IN_PLACE: {
   linkedWorkerReportsAndReasons: (connection, args) => ({
     reports: batchDispatchReports(connection, args.reportDispatchIds),
     reasons: readWorkerDockReasons(connection, args.reasonDispatchIds)
-  })
+  }),
+  openBotRequestHandles: (connection, args) => readOpenBotRequestHandles(connection, args.handles)
 }
 
 /** The file a connection reads; empty for an in-memory database. */

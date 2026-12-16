@@ -9,7 +9,6 @@ import { createStructuredAgentSessionCommandReads } from '../../options/structur
 import type { AgentJournalRenderItem } from '../../../../../shared/agent-session/journal/agent-session-journal-types'
 import { AgentSessionRefusalError } from '../../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import type { AgentChildWorkEvidence } from '../../../../../shared/agent-status/child-work/agent-status-child-work-evidence'
-import type { AgentChildWorkView } from '../../../../../shared/agent-status/child-work/agent-status-child-work-view'
 import type { SqlAgentSessionJournal as AgentSessionJournal } from '../../../agent-session-journal/journal-sql-store'
 import type { SubscriberFieldHooks } from './agent-session-subscriber-frame-fields'
 import { AgentSessionSubscribers } from './structured-agent-session-subscribers'
@@ -31,7 +30,6 @@ import { readHostStructuredAgentSessionWork } from '../../observations/structure
 import { structuredAgentSessionConversationFence } from '../../host/structured-agent-session-provider-child'
 import type { StructuredAgentSessionStatusFeed } from '../../observations/structured-agent-session-status-feed'
 import type { StructuredAgentSessionStatusSubscriber as StatusSubscriber } from '../../observations/structured-agent-session-status-feed-deps'
-import type { CapturedChildWorkStops } from '../../observations/structured-agent-session-status-ownership'
 import { createStructuredAgentSessionHostStatusFeed } from '../../observations/structured-agent-session-host-status-feed'
 import type { StructuredAgentSessionChildWorkProducer } from '../../observations/structured-agent-session-subagent-rows'
 import {
@@ -158,9 +156,10 @@ export class StructuredAgentSessionClientDelivery {
   drainChildWork = (id?: string): Promise<void> => this.statusFeed.drainChildWork(id)
   publishSavedStatusGroup: StructuredAgentSessionStatusFeed['publishSavedGroup'] = (visit) =>
     this.statusFeed.publishSavedGroup(visit)
-  publishStatus = (id: string): void => this.statusFeed.publish(id)
+  publishStatus = (id: string): void => void this.statusFeed.publish(id)
   publishConversationName = (id: string): void => this.statusFeed.publishConversationName(id)
   publishRecordNotes = (id: string): void => this.statusFeed.publishRecordNotes(id)
+  publishBotReplyWait = (h: readonly string[]): void => this.statusFeed.publishBotReplyWait(h)
 
   private readonly observeTurnCompletion: NonNullable<
     Parameters<StructuredAgentSessionStatusFeed['publish']>[3]
@@ -180,15 +179,11 @@ export class StructuredAgentSessionClientDelivery {
     return p?.stopping === true && p.state.summary.status === 'working'
   }
 
-  readChildWork = (sessionId: string): AgentChildWorkView[] | undefined =>
-    this.statusFeed.readChildWork(sessionId)
-
+  readChildWork = (id: string) => this.statusFeed.readChildWork(id)
   readCommandDetail = (id: string, child: string) => this.statusFeed.readCommandDetail(id, child)
-
-  childWorkOpen = (sessionId: string): boolean => this.statusFeed.childWorkOpen(sessionId)
-
-  captureChildWorkStops = (id: string, handleIds: readonly string[]): CapturedChildWorkStops =>
-    this.statusFeed.captureChildWorkStops(id, handleIds)
+  childWorkOpen = (id: string): boolean => this.statusFeed.childWorkOpen(id)
+  captureChildWorkStops = (id: string, h: readonly string[]) =>
+    this.statusFeed.captureChildWorkStops(id, h)
 
   childWorkIncomplete = (id: string): boolean => this.statusFeed.childWorkIncomplete(id)
 
@@ -295,9 +290,9 @@ export class StructuredAgentSessionClientDelivery {
     await Promise.all([this.drainChildWork(), this.drainStatusWrites()])
     this.stopAtRestCommandUpdates()
     this.sendSettlement.closeAll()
-    for (const c of [this.requestFailures, this.turnCompletionFeed, this.journalObservers]) {
+    ;[this.requestFailures, this.turnCompletionFeed, this.journalObservers].forEach((c) =>
       c.clear()
-    }
+    )
   }
 
   publishJournal(
@@ -322,12 +317,14 @@ export class StructuredAgentSessionClientDelivery {
     return this.statusFeed.journalProjection.work(sessionId, journal, signal)
   }
 
-  private settlementReading(sessionId: string, journal: AgentSessionJournal) {
-    const host = { store: this.deps().store, sessions: this.sessions }
-    return sendSettlementReading(journal, (operation) =>
-      readHostStructuredAgentSessionWork(host, sessionId, operation)
+  private settlementReading = (id: string, journal: AgentSessionJournal) =>
+    sendSettlementReading(journal, (op) =>
+      readHostStructuredAgentSessionWork(
+        { store: this.deps().store, sessions: this.sessions },
+        id,
+        op
+      )
     )
-  }
 
   private requireJournal(id: string): AgentSessionJournal {
     const journal = this.sessions.get(id)?.journal

@@ -25,6 +25,7 @@ const SIGNAL_STATE_ORDER: readonly AgentDotState[] = [
   'failed',
   'working',
   'monitoring',
+  'awaiting-reply',
   'unconfirmed',
   'interrupted'
 ]

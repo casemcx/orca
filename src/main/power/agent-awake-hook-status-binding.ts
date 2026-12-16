@@ -21,12 +21,14 @@ export function bindAgentAwakeToHookStatus(
         continue
       }
       const row = liveRow(paneKey)
+      const executing = row ? isAgentExecuting(row) : false
+      const idleReplyWait = !executing && row?.workingMode === 'awaiting-reply'
       awake.updateStatus(
         paneKey,
-        row
+        row && !idleReplyWait
           ? {
               paneKey,
-              state: isAgentExecuting(row) ? 'working' : row.state,
+              state: executing ? 'working' : row.state,
               receivedAt: row.receivedAt,
               observedInCurrentRuntime:
                 row.isReplay !== true && row.restoredUnconfirmed !== true && !row.paneSleep,
@@ -40,9 +42,13 @@ export function bindAgentAwakeToHookStatus(
   })
   const unsubscribeFreshness = source.subscribeStatusFreshness((status) => {
     const row = liveRow(status.paneKey)
+    const executing = row ? isAgentExecuting(row) : false
+    if (!executing && row?.workingMode === 'awaiting-reply') {
+      return
+    }
     awake.observeStatusFreshness({
       ...status,
-      ...(row && isAgentExecuting(row) ? { state: 'working' as const } : {}),
+      ...(executing ? { state: 'working' as const } : {}),
       ...(row?.workingMode === 'monitoring' ? { monitoring: true } : {}),
       ...(row?.worktreeId ? { worktreeId: row.worktreeId } : {}),
       ...(row && !isLocalHookConnectionId(row.connectionId) ? { isRemoteHost: true } : {})

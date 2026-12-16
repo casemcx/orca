@@ -39,8 +39,11 @@ export function agentRowStateDecaysAfter(
 ): number | undefined {
   const canDecay =
     entry.state === 'working' || entry.state === 'blocked' || entry.state === 'waiting'
-  // Unconfirmed restores are never fresh and host-owned rows are always fresh.
-  return canDecay && entry.restoredUnconfirmed !== true && entry.structuredHostOwned !== true
+  // Unconfirmed restores are never fresh; host-owned and open-bot-request rows are host-backed.
+  return canDecay &&
+    entry.restoredUnconfirmed !== true &&
+    entry.structuredHostOwned !== true &&
+    entry.workingMode !== 'awaiting-reply'
     ? agentStatusEvidenceObservedAt(entry) + AGENT_STATUS_STALE_AFTER_MS
     : undefined
 }

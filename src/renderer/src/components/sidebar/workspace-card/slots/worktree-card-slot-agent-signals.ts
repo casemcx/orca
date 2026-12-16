@@ -53,7 +53,12 @@ export function buildSlotAgentSignals(
     const { dotState, kind } = projectSlotAgentLine(agent, unread[index] ?? false)
     return {
       agent,
-      signal: { kind, at: slotLineAt(agent, kind), monitoring: dotState === 'monitoring' }
+      signal: {
+        kind,
+        at: slotLineAt(agent, kind),
+        monitoring: dotState === 'monitoring' || dotState === 'awaiting-reply',
+        ...(dotState === 'awaiting-reply' ? { awaitingReply: true } : {})
+      }
     }
   })
   return {

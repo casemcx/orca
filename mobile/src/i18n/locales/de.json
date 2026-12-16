@@ -1635,10 +1635,12 @@
     },
     "agentSpinner": {
       "monitoring": "Hintergrundaufgaben werden überwacht",
+      "awaitingReply": "Wartet auf Antwort",
       "unconfirmed": "Bestätigung nicht möglich"
     },
     "agentStateDot": {
       "monitoring": "Hintergrundaufgaben werden überwacht",
+      "awaitingReply": "Wartet auf Antwort",
       "unverifiable": "Keine aktuelle Meldung"
     },
     "authFailedBannerActions": {
@@ -6379,6 +6381,7 @@
       "minutes_one": "{{count}} Min.",
       "minutes_other": "{{count}} Min.",
       "monitoring": "Hintergrundaufgaben werden überwacht",
+      "awaitingReply": "Wartet auf Antwort",
       "stopping": "Wird gestoppt…",
       "unconfirmed": "Bestätigung nicht möglich",
       "unverifiable": "Keine aktuelle Meldung",

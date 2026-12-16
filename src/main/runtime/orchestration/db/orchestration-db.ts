@@ -34,6 +34,7 @@ import { installWorkerDockSchema } from './schema/worker-dock-schema'
 import { installOrchestrationCacheRevisions } from './cache-revisions/orchestration-cache-revisions'
 import { installUnreadWorkerReportDispatchesSchema } from './messages/unread-worker-report-dispatches-schema'
 import { installOpenBotRequestsSchema } from './bot-requests/bot-request-open-index'
+import { OpenBotRequestSenders } from './bot-requests/open-bot-request-senders'
 import { WorkerDockSourcePresence } from './worker-dock-source-presence'
 
 class OrchestrationDbCore {
@@ -43,6 +44,7 @@ class OrchestrationDbCore {
   private readonly idleShrink = new SqliteIdleShrinkTimer(5 * 60_000)
   private readonly getShrinkableDb = (): Database.Database | null => (this.closed ? null : this.db)
   readonly workerDockSources: WorkerDockSourcePresence
+  readonly openBotRequests: OpenBotRequestSenders
 
   // Cache Dispatch emptiness to skip per-terminal queries on 16ms graph ticks for users without orchestration.
   hasAnyDispatchContextsCache: boolean | undefined
@@ -120,7 +122,12 @@ class OrchestrationDbCore {
     backfillStructuredWorkerOrcaSessionIds(this.db)
     ensureRuntimeIndexesAndTriggers(this.db)
     installUnreadWorkerReportDispatchesSchema(this.db)
-    installOpenBotRequestsSchema(this.db)
+    this.openBotRequests = new OpenBotRequestSenders(this as unknown as OrchestrationDb)
+    installOpenBotRequestsSchema(this.db, (kind, fromHandle) =>
+      kind === 'seed'
+        ? this.openBotRequests.seedHandle(fromHandle)
+        : this.openBotRequests.touched(fromHandle)
+    )
     reconcileSettledWorkerDispatches(this.db)
     createCoordinatorMailRoutingTrigger.call(this as unknown as OrchestrationDb)
     rememberCurrentRunCoordinatorHandles.call(this as unknown as OrchestrationDb)

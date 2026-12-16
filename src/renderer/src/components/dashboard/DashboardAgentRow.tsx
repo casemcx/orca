@@ -176,11 +176,12 @@ const DashboardAgentRow = React.memo(function DashboardAgentRow({
       t
     )
   const model = agent.entry.model?.trim() ?? ''
-  const isMonitoring = agent.state === 'working' && agent.entry.workingMode === 'monitoring'
-  const isWorking = agent.state === 'working' && !isMonitoring
-  // Show tool details only for working/approval waits; ended or monitoring turns have stale last-tool metadata.
+  const isPassiveWorking = agent.state === 'working' && agent.entry.workingMode !== undefined
+  const isWorking = agent.state === 'working' && !isPassiveWorking
+  // Show tool details only for working/approval waits; ended or passive turns have stale last-tool metadata.
   const stoppingLabel = agentRowStoppingLabel(agent.entry, agent.state, t)
-  const showsTool = showsAgentToolPreview(agent.state) && !isMonitoring && stoppingLabel === null
+  const showsTool =
+    showsAgentToolPreview(agent.state) && !isPassiveWorking && stoppingLabel === null
   const { presentation, dotStateOverride } = resolveRowProgramStatus(agent)
   const toolName = showsTool ? agentToolDisplayName(agent.entry.toolName) : ''
   // Why the fallback: a hook-owned row without a tool line still shows what the program says it does.

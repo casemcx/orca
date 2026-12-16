@@ -1631,10 +1631,12 @@
     },
     "agentSpinner": {
       "monitoring": "監控背景任務",
+      "awaitingReply": "等待回覆",
       "unconfirmed": "無法確認"
     },
     "agentStateDot": {
       "monitoring": "監控背景任務",
+      "awaitingReply": "等待回覆",
       "unverifiable": "暫無近期更新"
     },
     "authFailedBannerActions": {
@@ -6375,6 +6377,7 @@
       "minutes_one": "{{count}} 分鐘",
       "minutes_other": "{{count}} 分鐘",
       "monitoring": "監控背景任務",
+      "awaitingReply": "等待回覆",
       "stopping": "正在停止…",
       "unconfirmed": "無法確認",
       "unverifiable": "暫無近期更新",

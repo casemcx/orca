@@ -184,17 +184,21 @@ export function attachRuntimeWorktreeAgentRows(args: {
     rows.sort((a, b) => a.stateStartedAt - b.stateStartedAt)
     summary.agents = rows
     let hasForegroundWorkingAgent = false
-    const monitoringSources: RuntimeWorktreeAgentSource[] = []
+    let hasMonitoringAgent = false
+    const passiveSources: RuntimeWorktreeAgentSource[] = []
     for (const row of rows) {
       if (!isFreshNonDoneAgentStatus(row, now)) {
         continue
       }
       summary.hasHostSidebarActivity = true
       if (row.state === 'working') {
-        if (row.workingMode === 'monitoring') {
+        if (row.workingMode === 'monitoring' || row.workingMode === 'awaiting-reply') {
+          if (row.workingMode === 'monitoring') {
+            hasMonitoringAgent = true
+          }
           const source = rowSources.get(row.paneKey)
           if (source) {
-            monitoringSources.push(source)
+            passiveSources.push(source)
           }
         } else {
           hasForegroundWorkingAgent = true
@@ -203,18 +207,22 @@ export function attachRuntimeWorktreeAgentRows(args: {
         mergeWorktreeSummaryStatus(summary, 'permission')
       }
     }
-    if (hasForegroundWorkingAgent || monitoringSources.length > 0) {
+    if (hasForegroundWorkingAgent || passiveSources.length > 0) {
       const hasIndependentWorkingTerminal = (
         args.terminalTitleEvidenceByRow.get(summary) ?? []
       ).some(
         (evidence) =>
           evidence.status === 'working' &&
-          monitoringSources.every((source) => !terminalTitleEvidenceMatchesSource(evidence, source))
+          passiveSources.every((source) => !terminalTitleEvidenceMatchesSource(evidence, source))
       )
       mergeWorktreeSummaryStatus(
         summary,
         'working',
-        hasForegroundWorkingAgent || hasIndependentWorkingTerminal ? undefined : 'monitoring'
+        hasForegroundWorkingAgent || hasIndependentWorkingTerminal
+          ? undefined
+          : hasMonitoringAgent
+            ? 'monitoring'
+            : 'awaiting-reply'
       )
     }
   }

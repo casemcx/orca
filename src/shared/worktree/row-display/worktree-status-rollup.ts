@@ -5,6 +5,7 @@ export type WorktreeStatus =
   | 'active'
   | 'working'
   | 'monitoring'
+  | 'awaiting-reply'
   | 'permission'
   | 'failed'
   | 'interrupted'
@@ -16,6 +17,7 @@ export type AgentPaneActivityFlags = {
   hasPermission: boolean
   hasLiveWorking: boolean
   hasLiveMonitoring: boolean
+  hasLiveAwaitingReply: boolean
   hasFailed: boolean
   hasInterrupted: boolean
   hasUnconfirmed: boolean
@@ -27,6 +29,7 @@ export function createAgentPaneActivityFlags(): AgentPaneActivityFlags {
     hasPermission: false,
     hasLiveWorking: false,
     hasLiveMonitoring: false,
+    hasLiveAwaitingReply: false,
     hasFailed: false,
     hasInterrupted: false,
     hasUnconfirmed: false,
@@ -59,6 +62,8 @@ export function applyAgentPaneActivityFlags(
   if (entry.state === 'working') {
     if (entry.workingMode === 'monitoring') {
       flags.hasLiveMonitoring = true
+    } else if (entry.workingMode === 'awaiting-reply') {
+      flags.hasLiveAwaitingReply = true
     } else {
       flags.hasLiveWorking = true
     }
@@ -89,6 +94,9 @@ export function rankWorktreeStatus(
   }
   if (flags.hasLiveMonitoring || heuristic === 'monitoring') {
     return 'monitoring'
+  }
+  if (flags.hasLiveAwaitingReply || heuristic === 'awaiting-reply') {
+    return 'awaiting-reply'
   }
   // Why: an end Orca cannot prove is not a finish, and unlike a user's Stop it is news.
   if (flags.hasUnconfirmed) {

@@ -70,7 +70,7 @@ export default function SidebarAgentsList({
     const status = activityThreadStatusId(thread)
     if (agentListStatusNeedsYou(status)) {
       counts.attention += 1
-    } else if (status === 'working' || status === 'monitoring') {
+    } else if (status === 'working' || status === 'monitoring' || status === 'awaiting-reply') {
       counts.working += 1
     }
   }

@@ -33,6 +33,7 @@ export type AgentMessageSenderView = Readonly<{
   dot?:
     | 'working'
     | 'monitoring'
+    | 'awaiting-reply'
     | 'blocked'
     | 'waiting'
     | 'interrupted'

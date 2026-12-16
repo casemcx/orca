@@ -21,6 +21,7 @@ import {
 import {
   type WorktreeStatus,
   applyAgentPaneActivityFlags,
+  createAgentPaneActivityFlags,
   type AgentPaneActivityFlags
 } from '../../../../../shared/worktree/row-display/worktree-status-rollup'
 import type {
@@ -107,13 +108,7 @@ function getOrCreateTerminalTabActivityFlags(
   let flags = flagsByTabId.get(tabId)
   if (!flags) {
     flags = {
-      hasPermission: false,
-      hasLiveWorking: false,
-      hasLiveMonitoring: false,
-      hasFailed: false,
-      hasInterrupted: false,
-      hasUnconfirmed: false,
-      hasLiveDone: false,
+      ...createAgentPaneActivityFlags(),
       paneIds: new Set(),
       stalePaneIds: new Set(),
       programProgress: {}
@@ -129,7 +124,7 @@ function progressRingStatusForEntry(entry: AgentStatusEntry): ProgressRingStatus
     return 'permission'
   }
   return entry.state === 'working' &&
-    entry.workingMode !== 'monitoring' &&
+    entry.workingMode === undefined &&
     agentVerdictDisplayMark(entry) === null
     ? 'working'
     : null
@@ -192,13 +187,8 @@ export function resolveTerminalTabActivityStatus({
     stalePaneIdsByTabId: { [tab.id]: flags?.stalePaneIds ?? EMPTY_PANE_IDS },
     terminalLayoutsByTabId: terminalLayout ? { [tab.id]: terminalLayout } : undefined,
     paneForegroundAgentByPaneKey,
-    hasPermission: flags?.hasPermission ?? false,
-    hasLiveWorking: flags?.hasLiveWorking ?? false,
-    hasLiveMonitoring: flags?.hasLiveMonitoring ?? false,
-    hasFailed: flags?.hasFailed ?? false,
-    hasInterrupted: flags?.hasInterrupted ?? false,
-    hasUnconfirmed: flags?.hasUnconfirmed ?? false,
-    hasLiveDone: flags?.hasLiveDone ?? false
+    ...createAgentPaneActivityFlags(),
+    ...flags
     // Why: retained/orchestration promotions are worktree-aggregate concerns;
     // a tab reflects its own live panes and title only.
   })
@@ -225,13 +215,19 @@ export function resolveTerminalTabProgramProgress({
 
 /** True while the tab shows a live in-turn signal (spinner or needs-input). */
 export function isTerminalTabActivityLive(status: TerminalTabActivityStatus): boolean {
-  return status === 'working' || status === 'monitoring' || status === 'permission'
+  return (
+    status === 'working' ||
+    status === 'monitoring' ||
+    status === 'awaiting-reply' ||
+    status === 'permission'
+  )
 }
 
 /** Map attention to state glyphs or unread bells; seen done and quiet activity leave identity icons unobscured. */
 export type TerminalTabAttentionDotState =
   | 'working'
   | 'monitoring'
+  | 'awaiting-reply'
   | 'permission'
   | 'failed'
   | 'interrupted'
@@ -247,7 +243,12 @@ export function resolveTerminalTabAttentionBadge({
   status: WorktreeStatus | null | undefined
   hasUnread: boolean
 }): TerminalTabAttentionBadge | null {
-  if (status === 'working' || status === 'permission' || status === 'monitoring') {
+  if (
+    status === 'working' ||
+    status === 'permission' ||
+    status === 'monitoring' ||
+    status === 'awaiting-reply'
+  ) {
     return status
   }
   if (hasUnread) {
@@ -269,6 +270,7 @@ export function terminalTabActivityToAgentDotState(
   switch (status) {
     case 'working':
     case 'monitoring':
+    case 'awaiting-reply':
     case 'permission':
     case 'blocked':
     case 'waiting':

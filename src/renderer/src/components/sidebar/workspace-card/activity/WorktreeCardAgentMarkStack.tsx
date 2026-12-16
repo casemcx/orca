@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo } from 'react'
-import { Activity, ChevronDown, MoreHorizontal } from 'lucide-react'
+import { Activity, ChevronDown, Clock, MoreHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AgentTypeIcon } from '@/components/agent/icons/agent-type-icon'
 import { useTranslate } from '@/i18n/use-translate'
@@ -18,7 +18,7 @@ import type { AgentDotState } from '@/components/agent/status/AgentStateDot'
 import { createIndicatorHoverHandlers } from '../identity/worktree-card-header-items'
 import { SUMMARY_STATE_ORDER, summarizeAgentStates } from './worktree-card-agent-summary'
 
-type MarkBadgeKind = 'needs' | 'failed' | 'working' | 'monitoring' | null
+type MarkBadgeKind = 'needs' | 'failed' | 'working' | 'monitoring' | 'awaiting-reply' | null
 
 type AgentMarkEntry = {
   paneKey: string
@@ -45,7 +45,8 @@ const MARK_BADGE_PRIORITY: Record<Exclude<MarkBadgeKind, null>, number> = {
   needs: 0,
   failed: 1,
   working: 2,
-  monitoring: 3
+  monitoring: 3,
+  'awaiting-reply': 4
 }
 
 function moreUrgentBadge(a: MarkBadgeKind, b: MarkBadgeKind): MarkBadgeKind {
@@ -69,7 +70,7 @@ function signalToMarkBadge(signal: SlotLineSignal | undefined): MarkBadgeKind {
     return 'failed'
   }
   if (signal.kind === 'working') {
-    return signal.monitoring ? 'monitoring' : 'working'
+    return signal.awaitingReply ? 'awaiting-reply' : signal.monitoring ? 'monitoring' : 'working'
   }
   return null
 }
@@ -93,6 +94,9 @@ function rowFallbackBadge(row: DashboardAgentRow): MarkBadgeKind {
   }
   if (dotState === 'monitoring') {
     return 'monitoring'
+  }
+  if (dotState === 'awaiting-reply') {
+    return 'awaiting-reply'
   }
   return null
 }
@@ -153,7 +157,8 @@ const BADGE_MIN_DOT_STATE: Record<Exclude<MarkBadgeKind, null>, AgentDotState> =
   needs: 'permission',
   failed: 'failed',
   working: 'working',
-  monitoring: 'monitoring'
+  monitoring: 'monitoring',
+  'awaiting-reply': 'awaiting-reply'
 }
 
 const DOT_STATE_RANK = new Map(SUMMARY_STATE_ORDER.map((state, index) => [state, index]))
@@ -242,6 +247,16 @@ function MarkBadgeGlyph({ badge }: { badge: Exclude<MarkBadgeKind, null> }): Rea
         aria-hidden="true"
         data-agent-mark-badge="monitoring"
         strokeWidth={2.4}
+        className="size-3 shrink-0 text-agent-working-text"
+      />
+    )
+  }
+  if (badge === 'awaiting-reply') {
+    return (
+      <Clock
+        aria-hidden="true"
+        data-agent-mark-badge="awaiting-reply"
+        strokeWidth={2.2}
         className="size-3 shrink-0 text-agent-working-text"
       />
     )
@@ -368,7 +383,7 @@ export const WorktreeCardAgentMarkStack = React.memo(function WorktreeCardAgentM
             key={paneKey}
             className={cn(
               'relative inline-flex shrink-0 items-center justify-center',
-              badge === 'monitoring' ? 'gap-0.5' : 'size-3.5'
+              badge === 'monitoring' || badge === 'awaiting-reply' ? 'gap-0.5' : 'size-3.5'
             )}
           >
             <AgentTypeIcon
@@ -388,7 +403,9 @@ export const WorktreeCardAgentMarkStack = React.memo(function WorktreeCardAgentM
         <span
           className={cn(
             'relative inline-flex shrink-0 items-center justify-center',
-            overflowBadge === 'monitoring' ? 'gap-0.5' : 'size-3.5'
+            overflowBadge === 'monitoring' || overflowBadge === 'awaiting-reply'
+              ? 'gap-0.5'
+              : 'size-3.5'
           )}
         >
           <MoreHorizontal aria-hidden="true" className="size-2.5 shrink-0 text-muted-foreground" />

@@ -14,7 +14,11 @@ export type ActivityHookLiveAgentState = Extract<
   AgentStatusState,
   'working' | 'blocked' | 'waiting'
 >
-export type ActivityLiveAgentState = ActivityHookLiveAgentState | 'monitoring' | 'unverifiable'
+export type ActivityLiveAgentState =
+  | ActivityHookLiveAgentState
+  | 'monitoring'
+  | 'awaiting-reply'
+  | 'unverifiable'
 export type ActivityEvent = {
   id: string
   state: ActivityEventState

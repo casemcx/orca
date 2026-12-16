@@ -18,6 +18,7 @@ export const SUMMARY_STATE_ORDER: readonly AgentDotState[] = [
   'failed',
   'working',
   'monitoring',
+  'awaiting-reply',
   'unconfirmed',
   // A user stop is neither new work nor clean completion.
   'interrupted',
@@ -41,6 +42,8 @@ export function formatSummaryStateLabel(state: AgentDotState, t: Translate = tra
       return t('sidebar.agentSummary.state.working', 'working')
     case 'monitoring':
       return t('sidebar.agentSummary.state.monitoring', 'monitoring')
+    case 'awaiting-reply':
+      return t('sidebar.agentSummary.state.awaitingReply', 'waiting for reply')
     case 'done':
       return t('sidebar.agentSummary.state.done', 'done')
     case 'idle':
@@ -90,6 +93,11 @@ export function formatStateCount(
       return t('sidebar.agentSummary.stateCount.monitoring', '{{count}} monitoring', {
         count,
         defaultValue_one: '{{count}} monitoring'
+      })
+    case 'awaiting-reply':
+      return t('sidebar.agentSummary.stateCount.awaitingReply', '{{count}} waiting for reply', {
+        count,
+        defaultValue_one: '{{count}} waiting for reply'
       })
     case 'done':
       return t('sidebar.agentSummary.stateCount.done', '{{count}} done', {
@@ -156,6 +164,15 @@ export function formatAllAgentsInState(
         count,
         defaultValue_one: '{{count}} agent monitoring'
       })
+    case 'awaiting-reply':
+      return t(
+        'sidebar.agentSummary.allInState.awaitingReply',
+        'All {{count}} agents waiting for reply',
+        {
+          count,
+          defaultValue_one: '{{count}} agent waiting for reply'
+        }
+      )
     case 'done':
       return t('sidebar.agentSummary.allInState.done', 'All {{count}} agents done', {
         count,

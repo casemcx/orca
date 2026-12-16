@@ -31,7 +31,10 @@ export function activityLiveAgentState(
   if (!isActivityHookLiveAgentState(state)) {
     return null
   }
-  return state === 'working' && entry.workingMode === 'monitoring' ? 'monitoring' : state
+  if (state === 'working' && entry.workingMode) {
+    return entry.workingMode
+  }
+  return state
 }
 
 /** Fresh hook state only, for counts that must not include unverifiable rows. */

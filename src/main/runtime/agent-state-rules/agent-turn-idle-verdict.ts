@@ -85,7 +85,13 @@ export function findMissingCommandLine(
 
 /** The row reports a finished turn: done, or held only by background shells with no wake-up owed. */
 export function isTurnFinishedRow(row: AgentTurnStatusRow): boolean {
-  return row.state === 'done' || isLeadDoneUnderMonitoring(row)
+  return (
+    row.state === 'done' ||
+    isLeadDoneUnderMonitoring(row) ||
+    (row.state === 'working' &&
+      row.workingMode === 'awaiting-reply' &&
+      row.mainAgent?.state === 'done')
+  )
 }
 
 /** When the agent reported its turn ended; a connect-time `done` reports no turn. */

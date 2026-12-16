@@ -1727,10 +1727,12 @@
     },
     "agentSpinner": {
       "monitoring": "Наблюдает за фоновыми задачами",
+      "awaitingReply": "Ожидает ответа",
       "unconfirmed": "Не удалось подтвердить"
     },
     "agentStateDot": {
       "monitoring": "Наблюдает за фоновыми задачами",
+      "awaitingReply": "Ожидает ответа",
       "unverifiable": "Давно не было обновлений"
     },
     "authFailedBannerActions": {
@@ -6712,6 +6714,7 @@
       "minutes_one": "{{count}} мин",
       "minutes_other": "{{count}} мин",
       "monitoring": "Наблюдает за фоновыми задачами",
+      "awaitingReply": "Ожидает ответа",
       "stopping": "Останавливается…",
       "unconfirmed": "Не удалось подтвердить",
       "unverifiable": "Давно не было обновлений",

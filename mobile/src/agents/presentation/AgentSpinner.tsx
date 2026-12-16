@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Activity } from 'lucide-react-native'
+import { Activity, Clock } from 'lucide-react-native'
 import { View } from 'react-native'
 import type { AgentWorkingMode } from '../../../../src/shared/agent-status/contracts/agent-status-types'
 import type { WorktreeStatus } from '../../../../src/shared/worktree/row-display/worktree-status-rollup'
@@ -22,6 +22,7 @@ const agentStatusColors = (
 ): Record<Exclude<WorktreeStatus, 'permission'>, string> => ({
   working: colors.agentWorking,
   monitoring: colors.agentWorking,
+  'awaiting-reply': colors.agentWorking,
   active: colors.agentDone,
   done: colors.agentDone,
   failed: AGENT_FAILURE_COLOR,
@@ -84,6 +85,8 @@ function AgentStatusGlyph({
 
   const monitoring =
     status === 'monitoring' || (status === 'working' && workingMode === 'monitoring')
+  const awaitingReply =
+    status === 'awaiting-reply' || (status === 'working' && workingMode === 'awaiting-reply')
 
   const palette = agentStatusColors(colors)
   const color = palette[status] ?? palette.inactive
@@ -96,6 +99,18 @@ function AgentStatusGlyph({
         accessibilityLabel={t('components.agentSpinner.monitoring', 'Monitoring background tasks')}
       >
         <Activity size={STATUS_SLOT_SIZE} color={palette.working} />
+      </View>
+    )
+  }
+
+  if (awaitingReply) {
+    return (
+      <View
+        accessible
+        style={styles.wrapper}
+        accessibilityLabel={t('components.agentSpinner.awaitingReply', 'Waiting for reply')}
+      >
+        <Clock size={STATUS_SLOT_SIZE} color={palette.working} />
       </View>
     )
   }

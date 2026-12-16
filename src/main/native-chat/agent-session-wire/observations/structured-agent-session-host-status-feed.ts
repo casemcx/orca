@@ -40,6 +40,7 @@ export function createStructuredAgentSessionHostStatusFeed(args: {
     conversationNaming?: StructuredAgentSessionConversationNaming
     quietTurnEnd?: StructuredAgentSessionStatusFeedDeps['quietTurnEnd']
     isBotHome?: StructuredAgentSessionStatusFeedDeps['isBotHome']
+    awaitsBotReply?: StructuredAgentSessionStatusFeedDeps['awaitsBotReply']
   }
   onPublished?: StructuredAgentSessionStatusFeedDeps['onPublished']
   onAgentStarted?: (sessionId: string) => void
@@ -91,6 +92,7 @@ export function createStructuredAgentSessionHostStatusFeed(args: {
     quietTurnEnd: (sessionId, outcome, usageLimited) =>
       args.deps().quietTurnEnd?.(sessionId, outcome, usageLimited) === true,
     isBotHome: (workspaceId) => args.deps().isBotHome?.(workspaceId) === true,
+    awaitsBotReply: (sessionId) => args.deps().awaitsBotReply?.(sessionId) === true,
     // A closed chat's agent can still run (a send, a worker); its row shows while it does.
     rowRetired: (sessionId) =>
       !args.sessions.get(sessionId)?.child && args.deps().store.isSessionTabRetired(sessionId),

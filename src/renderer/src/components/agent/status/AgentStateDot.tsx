@@ -1,5 +1,5 @@
 import React from 'react'
-import { Activity, CircleCheck, CircleDashed } from 'lucide-react'
+import { Activity, CircleCheck, CircleDashed, Clock } from 'lucide-react'
 import { cn } from '@/lib/class-names'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
@@ -28,6 +28,8 @@ export function agentStateLabel(state: AgentDotState, t: Translate = translate):
       return t('auto.components.AgentStateDot.working', 'Working')
     case 'monitoring':
       return t('auto.components.AgentStateDot.monitoring', 'Monitoring background tasks')
+    case 'awaiting-reply':
+      return t('auto.components.AgentStateDot.awaitingReply', 'Waiting for reply')
     case 'blocked':
       return t('auto.components.AgentStateDot.blocked', 'Blocked')
     case 'waiting':
@@ -167,6 +169,19 @@ export const AgentStateDot = React.memo(function AgentStateDot({
         <Activity
           className={cn('text-agent-working-text', icon)}
           strokeWidth={2.4}
+          aria-hidden="true"
+        />
+      </span>
+    )
+  } else if (state === 'awaiting-reply') {
+    indicator = (
+      <span
+        className={cn('inline-flex shrink-0 items-center justify-center', box, className)}
+        aria-label={stateLabel}
+      >
+        <Clock
+          className={cn('text-agent-working-text', icon)}
+          strokeWidth={2.2}
           aria-hidden="true"
         />
       </span>

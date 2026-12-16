@@ -1375,6 +1375,7 @@
     "agentRowDisplay": {
       "working": "Working",
       "monitoring": "Monitoring background tasks",
+      "awaitingReply": "Waiting for reply",
       "blocked": "Blocked",
       "waiting": "Waiting for input",
       "interrupted": "Interrupted",
@@ -1436,10 +1437,12 @@
     },
     "agentSpinner": {
       "monitoring": "Monitoring background tasks",
+      "awaitingReply": "Waiting for reply",
       "unconfirmed": "Couldn’t confirm"
     },
     "agentStateDot": {
       "monitoring": "Monitoring background tasks",
+      "awaitingReply": "Waiting for reply",
       "unverifiable": "No recent update"
     },
     "authFailedBannerActions": {

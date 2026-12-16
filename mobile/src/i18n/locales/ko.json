@@ -1631,10 +1631,12 @@
     },
     "agentSpinner": {
       "monitoring": "백그라운드 작업 모니터링 중",
+      "awaitingReply": "답변 대기 중",
       "unconfirmed": "확인하지 못함"
     },
     "agentStateDot": {
       "monitoring": "백그라운드 작업 모니터링 중",
+      "awaitingReply": "답변 대기 중",
       "unverifiable": "최근 업데이트 없음"
     },
     "authFailedBannerActions": {
@@ -6380,6 +6382,7 @@
       "minutes_one": "{{count}}분",
       "minutes_other": "{{count}}분",
       "monitoring": "백그라운드 작업 모니터링 중",
+      "awaitingReply": "답변 대기 중",
       "stopping": "중지하는 중…",
       "unconfirmed": "확인하지 못함",
       "unverifiable": "최근 업데이트 없음",

@@ -264,18 +264,20 @@ export function mergeWorktreeSummaryStatus(
   const nextPriority = WORKTREE_STATUS_PRIORITY[next]
   if (nextPriority > currentPriority) {
     summary.status = next
-    if (next === 'working' && nextWorkingMode === 'monitoring') {
-      summary.workingMode = 'monitoring'
+    if (next === 'working' && nextWorkingMode) {
+      summary.workingMode = nextWorkingMode
     } else {
       delete summary.workingMode
     }
     return
   }
   if (nextPriority === currentPriority && next === 'working') {
-    if (nextWorkingMode === 'monitoring') {
+    if (!summary.workingMode || !nextWorkingMode) {
+      delete summary.workingMode
+    } else if (summary.workingMode === 'monitoring' || nextWorkingMode === 'monitoring') {
       summary.workingMode = 'monitoring'
     } else {
-      delete summary.workingMode
+      summary.workingMode = nextWorkingMode
     }
   }
 }

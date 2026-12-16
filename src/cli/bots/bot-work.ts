@@ -24,7 +24,7 @@ async function workspacesUnder(
       return {
         id: row.worktreeId,
         name: row.displayName,
-        agent: agent ? `agent ${agentStateWords(agent.state)}` : null
+        agent: agent ? `agent ${agentStateWords(agent.state, agent.workingMode)}` : null
       }
     })
 }
