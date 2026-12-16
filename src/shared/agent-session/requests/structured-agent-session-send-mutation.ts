@@ -32,6 +32,10 @@ export type StructuredAgentSessionTargetSelection = {
   permissionMode?: string
 }
 
+export type AgentSessionTargetSelectionResult = {
+  stagedTargetSelection: StructuredAgentSessionTargetSelection | null
+}
+
 export type StructuredAgentSessionSendMutation = StructuredAgentSessionSendControl & {
   envelope: AgentSessionMutationEnvelope
   body: AgentJournalMessageItem

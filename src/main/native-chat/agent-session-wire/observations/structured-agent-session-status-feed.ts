@@ -191,10 +191,11 @@ export class StructuredAgentSessionStatusFeed {
   ): void {
     const record = this.deps.getConversation(sessionId)
     this.retireSettledChildrenOnNewTurn(sessionId, session, projection.acceptedSendKey)
+    const switchCut = projection.signedOutContinue ?? projection.usageLimitCut
     const { switchHold, switchHeld, usageLimitContinue } = resolveStatusFeedUsageLimitContinue(
       this.deps,
       sessionId,
-      projection.usageLimitCut
+      switchCut
     )
     const rawSummary = structuredAgentSessionStatusSummary({
       sessionId,
@@ -211,7 +212,7 @@ export class StructuredAgentSessionStatusFeed {
       namingFailure: this.deps.namingFailure?.(sessionId),
       now: this.deps.now
     })
-    const cut = projection.usageLimitCut
+    const cut = switchCut
     const { held, summary } = heldStatusSummaries(rawSummary, switchHeld, switchHold, cut)
     notifyStructuredStatusPublication(this.deps, held)
     const publication = this.published.get(sessionId)
@@ -296,28 +297,22 @@ export class StructuredAgentSessionStatusFeed {
   readCommandDetail = (id: string, childWorkId: string) =>
     this.ownership.readCommandDetail(id, childWorkId)
 
-  readChildWork(sessionId: string): AgentChildWorkView[] | undefined {
+  private readChildSafe<T>(sessionId: string, read: () => T, fallback: T): T {
     try {
-      return this.ownership.readChildWork(sessionId)
+      return read()
     } catch (error) {
       this.logFailure('child-work-read', 'child work read failed', sessionId, error)
-      return undefined
+      return fallback
     }
   }
-
-  childWorkOpen = (sessionId: string): boolean => this.ownership.childWorkOpen(sessionId)
-
+  readChildWork = (sessionId: string): AgentChildWorkView[] | undefined =>
+    this.readChildSafe(sessionId, () => this.ownership.readChildWork(sessionId), undefined)
+  childWorkOpen = (sessionId: string, filter?: 'non-agent'): boolean =>
+    this.ownership.childWorkOpen(sessionId, filter)
   captureChildWorkStops = (sessionId: string, handleIds: readonly string[]) =>
     this.ownership.captureChildWorkStops(sessionId, handleIds)
-
-  childWorkIncomplete = (sessionId: string): boolean => {
-    try {
-      return this.ownership.childWorkIncomplete(sessionId)
-    } catch (error) {
-      this.logFailure('child-work-read', 'child work read failed', sessionId, error)
-      return false
-    }
-  }
+  childWorkIncomplete = (sessionId: string): boolean =>
+    this.readChildSafe(sessionId, () => this.ownership.childWorkIncomplete(sessionId), false)
 
   readChildWorkRecords = (sessionId: string) => this.ownership.readChildWorkRecords(sessionId)
 

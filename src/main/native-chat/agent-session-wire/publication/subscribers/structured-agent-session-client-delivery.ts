@@ -119,7 +119,8 @@ export class StructuredAgentSessionClientDelivery {
           inLane
         ),
       readBackgroundTasks,
-      onJournalPublished: (sessionId, journal) => this.publishJournal(sessionId, journal),
+      onJournalPublished: (sessionId, journal, activity = true) =>
+        this.publishJournal(sessionId, journal, activity),
       readCurrentWork: (sessionId, journal) => this.currentWork(sessionId, journal),
       readWorkFrame: (sessionId, journal, rows) =>
         this.statusFeed.journalProjection.workFrame(sessionId, journal, rows),
@@ -146,7 +147,7 @@ export class StructuredAgentSessionClientDelivery {
   readCommandsSettled = this.commandReads.settled
   readUsageLimitCut = (id: string, sweep = false) =>
     Promise.resolve(this.journalProjection(id)).then(
-      (p) => p?.usageLimitCut ?? (sweep ? p?.signedOutContinue : null) ?? null
+      (p) => (sweep ? (p?.signedOutContinue ?? p?.usageLimitCut) : p?.usageLimitCut) ?? null
     )
   reobserveTurnEnd = (id: string): void => {
     this.statusFeed.publish(id, undefined, undefined, this.observeTurnCompletion)
@@ -181,9 +182,10 @@ export class StructuredAgentSessionClientDelivery {
 
   readChildWork = (id: string) => this.statusFeed.readChildWork(id)
   readCommandDetail = (id: string, child: string) => this.statusFeed.readCommandDetail(id, child)
-  childWorkOpen = (id: string): boolean => this.statusFeed.childWorkOpen(id)
-  captureChildWorkStops = (id: string, h: readonly string[]) =>
-    this.statusFeed.captureChildWorkStops(id, h)
+  childWorkOpen = (id: string, filter?: 'non-agent') => this.statusFeed.childWorkOpen(id, filter)
+
+  captureChildWorkStops = (id: string, handleIds: readonly string[]) =>
+    this.statusFeed.captureChildWorkStops(id, handleIds)
 
   childWorkIncomplete = (id: string): boolean => this.statusFeed.childWorkIncomplete(id)
 

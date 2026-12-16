@@ -29,9 +29,11 @@ export function resolveStatusFeedUsageLimitContinue(
   const switchHeld =
     pendingSwitch ||
     (switchHold === 'moved' &&
-      usageLimitContinue?.state === 'scheduled' &&
-      usageLimitContinue.limitedAccount === undefined &&
-      (usageLimitContinue.continueAt ?? usageLimitContinue.resetsAt) <= deps.now())
+      (cut?.switchOnly ||
+        cut?.signedOut !== undefined ||
+        (usageLimitContinue?.state === 'scheduled' &&
+          usageLimitContinue.limitedAccount === undefined &&
+          (usageLimitContinue.continueAt ?? usageLimitContinue.resetsAt) <= deps.now())))
   return {
     switchHold,
     switchHeld,

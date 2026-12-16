@@ -32,6 +32,7 @@ export function bindAgentAwakeToHookStatus(
               receivedAt: row.receivedAt,
               observedInCurrentRuntime:
                 row.isReplay !== true && row.restoredUnconfirmed !== true && !row.paneSleep,
+              ...(row.structuredHost === 'owned' ? { untilReleased: true as const } : {}),
               ...(row.workingMode === 'monitoring' ? { monitoring: true } : {}),
               ...(row.worktreeId ? { worktreeId: row.worktreeId } : {}),
               ...(!isLocalHookConnectionId(row.connectionId) ? { isRemoteHost: true } : {})
