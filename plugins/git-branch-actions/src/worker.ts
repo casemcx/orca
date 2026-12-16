@@ -3,13 +3,15 @@
 import type { OrcaWorkerApi, PanelRequestContext } from 'orca/worker'
 import { strings, type Text } from './copy'
 import { checkout, isWorkTree, merge, previewMerge, readBranches, readState, rebase } from './git'
-import type {
-  Branch,
-  BranchActionResult,
-  BranchListing,
-  Failure,
-  MergePreview,
-  RepoState
+import { fetchRemotes, pull, push } from './git-sync'
+import {
+  pushRemote,
+  type Branch,
+  type BranchActionResult,
+  type BranchListing,
+  type Failure,
+  type MergePreview,
+  type RepoState
 } from './protocol'
 
 /** A path only the WSL side can run git in; the worker runs on this computer. */
@@ -31,6 +33,7 @@ type Prepared =
       state: RepoState
       branch: Branch
       localNames: ReadonlySet<string>
+      remotes: readonly string[]
     }
   | Failure
 
@@ -101,7 +104,8 @@ async function prepare(
     path: resolved.path,
     state,
     branch,
-    localNames: new Set(local.map((b) => b.name))
+    localNames: new Set(local.map((b) => b.name)),
+    remotes: remotes.map((remote) => remote.name)
   }
 }
 
@@ -187,4 +191,77 @@ export default function activate(orca: OrcaWorkerApi): void {
       checkout(path, branch, localNames, text, signal)
     )
   )
+
+  orca.panels.handle('repo.fetch', async ({ workspaceId, locale }, { signal }) => {
+    try {
+      const text = strings(locale)
+      const resolved = await resolveWorkspace(orca, workspaceId, text, signal)
+      if (!resolved.ok) {
+        return resolved
+      }
+      return await fetchRemotes(resolved.path, text, signal)
+    } catch (error) {
+      return failure('failed', messageOf(error))
+    }
+  })
+
+  orca.panels.handle('repo.pull', async ({ workspaceId, locale }, { signal }) => {
+    try {
+      const text = strings(locale)
+      // Pull always means the branch checked out here, never a ref the panel names.
+      const resolved = await resolveWorkspace(orca, workspaceId, text, signal)
+      if (!resolved.ok) {
+        return resolved
+      }
+      const [state, { local }] = await Promise.all([
+        readState(resolved.path, signal),
+        readBranches(resolved.path, signal)
+      ])
+      const branch = local.find((candidate) => candidate.current)
+      if (!branch || state.current === null) {
+        return failure('detached_head', text.detached(state.detachedAt ?? ''))
+      }
+      if (state.operation !== null) {
+        return failure(
+          'operation_in_progress',
+          text.operationPaused(text.operation(state.operation))
+        )
+      }
+      if (branch.upstream === null) {
+        return failure('no_upstream', text.noUpstream)
+      }
+      return await pull(resolved.path, branch, text, signal)
+    } catch (error) {
+      return failure('failed', messageOf(error))
+    }
+  })
+
+  orca.panels.handle('branch.push', async ({ workspaceId, ref, locale }, { signal }) => {
+    try {
+      const text = strings(locale)
+      const prepared = await prepare(orca, workspaceId, ref, text, signal)
+      if (!prepared.ok) {
+        return prepared
+      }
+      if (!prepared.branch.ref.startsWith('refs/heads/')) {
+        return failure('remote_branch', text.pushRemoteBranch)
+      }
+      if (prepared.state.operation !== null) {
+        return failure(
+          'operation_in_progress',
+          text.operationPaused(text.operation(prepared.state.operation))
+        )
+      }
+      const remote = pushRemote(prepared.branch, prepared.remotes)
+      if (remote === null) {
+        return failure(
+          'no_remote',
+          prepared.remotes.length === 0 ? text.noRemote : text.pushNeedsRemote
+        )
+      }
+      return await push(prepared.path, prepared.branch, remote, text, signal)
+    } catch (error) {
+      return failure('failed', messageOf(error))
+    }
+  })
 }

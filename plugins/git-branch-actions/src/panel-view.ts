@@ -31,8 +31,30 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node
 }
 
-/** The panel title and the refresh control; the icon spins while a read is in flight. */
-export function head(refresh: { disabled: boolean; loading: boolean }, text: Text): HTMLElement {
+function tool(action: string, label: string, disabled: boolean, title: string): HTMLButtonElement {
+  const node = el('button', {
+    class: 'btn',
+    text: label,
+    attrs: { type: 'button', 'data-action': action, title }
+  })
+  node.disabled = disabled
+  return node
+}
+
+/** The panel title, sync actions for the current branch, and refresh. Refresh spins while a read is in flight. */
+export function head(
+  actions: {
+    disabled: boolean
+    loading: boolean
+    fetchDisabled: boolean
+    pullDisabled: boolean
+    pushDisabled: boolean
+    fetchTitle: string
+    pullTitle: string
+    pushTitle: string
+  },
+  text: Text
+): HTMLElement {
   const button = el(
     'button',
     {
@@ -44,10 +66,22 @@ export function head(refresh: { disabled: boolean; loading: boolean }, text: Tex
         title: text.refresh
       }
     },
-    icon('refresh', refresh.loading ? 'sm spin' : 'sm')
+    icon('refresh', actions.loading ? 'sm spin' : 'sm')
   )
-  button.disabled = refresh.disabled
-  return el('div', { class: 'head' }, el('h1', { class: 'title', text: text.title }), button)
+  button.disabled = actions.disabled
+  return el(
+    'div',
+    { class: 'head' },
+    el('h1', { class: 'title', text: text.title }),
+    el(
+      'div',
+      { class: 'tools' },
+      tool('fetch', text.fetch, actions.disabled || actions.fetchDisabled, actions.fetchTitle),
+      tool('pull-current', text.pull, actions.disabled || actions.pullDisabled, actions.pullTitle),
+      tool('push-current', text.push, actions.disabled || actions.pushDisabled, actions.pushTitle),
+      button
+    )
+  )
 }
 
 /** One row shape for a paused operation, uncommitted changes, an action's result and a failure.

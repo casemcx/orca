@@ -13,7 +13,11 @@ type GitRun = { code: number; stdout: string; stderr: string }
 const execFileAsync = promisify(execFile)
 
 /** No shell: the arguments reach `git` as they are, and a non-zero exit is a result, not a throw. */
-async function git(cwd: string, args: readonly string[], signal?: AbortSignal): Promise<GitRun> {
+export async function git(
+  cwd: string,
+  args: readonly string[],
+  signal?: AbortSignal
+): Promise<GitRun> {
   const options = {
     cwd,
     encoding: 'utf8' as const,
@@ -47,7 +51,7 @@ async function gitText(
   return run.stdout.trim()
 }
 
-function failed(run: GitRun): BranchActionResult {
+export function failed(run: GitRun): BranchActionResult {
   return {
     ok: false,
     code: 'git_failed',
@@ -73,7 +77,9 @@ const REF_FIELDS = [
   '%(refname:short)',
   '%(upstream:track)',
   '%(worktreepath)',
-  '%(HEAD)'
+  '%(HEAD)',
+  '%(upstream:short)',
+  '%(upstream:remotename)'
 ]
 
 export async function readBranches(
@@ -89,7 +95,15 @@ export async function readBranches(
   const local: Branch[] = []
   const remotes = new Map<string, Branch[]>()
   for (const line of output.split('\n')) {
-    const [ref = '', name = '', track = '', worktreePath = '', head = ''] = line.split('\0')
+    const [
+      ref = '',
+      name = '',
+      track = '',
+      worktreePath = '',
+      head = '',
+      upstream = '',
+      upstreamRemote = ''
+    ] = line.split('\0')
     if (!ref) {
       continue
     }
@@ -99,7 +113,9 @@ export async function readBranches(
       ahead: Number(/ahead (\d+)/.exec(track)?.[1] ?? 0),
       behind: Number(/behind (\d+)/.exec(track)?.[1] ?? 0),
       current: head.trim() === '*',
-      worktreePath: worktreePath || null
+      worktreePath: worktreePath || null,
+      upstream: upstream || null,
+      upstreamRemote: upstreamRemote || null
     }
     if (ref.startsWith('refs/heads/')) {
       local.push(branch)

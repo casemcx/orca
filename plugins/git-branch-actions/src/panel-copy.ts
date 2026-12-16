@@ -1,6 +1,13 @@
 // What the panel says: why an action is blocked, what a merge preview found, and the confirm questions.
 import type { Text } from './copy'
-import type { Branch, BranchAction, BranchListing, MergePreview, RepoState } from './protocol'
+import {
+  pushRemote,
+  type Branch,
+  type BranchAction,
+  type BranchListing,
+  type MergePreview,
+  type RepoState
+} from './protocol'
 
 export type Listing = Extract<BranchListing, { ok: true }>
 export type Tone = 'success' | 'warning' | 'danger'
@@ -43,12 +50,75 @@ export function previewNote(
   return { tone: 'warning', text: text.previewUnknown }
 }
 
+/** Why Update is refused on this branch, or null when pull would run. */
+export function pullBlocked(repo: RepoState, branch: Branch, text: Text): string | null {
+  if (repo.current === null) {
+    return text.detached(repo.detachedAt ?? '')
+  }
+  if (repo.operation !== null) {
+    return text.operationPaused(text.operation(repo.operation))
+  }
+  if (branch.upstream === null) {
+    return text.noUpstream
+  }
+  return null
+}
+
+/** Why Push is refused on this branch, or null when push would run. */
+export function pushBlocked(
+  repo: RepoState,
+  branch: Branch,
+  remotes: readonly string[],
+  text: Text
+): string | null {
+  if (repo.operation !== null) {
+    return text.operationPaused(text.operation(repo.operation))
+  }
+  if (pushRemote(branch, remotes) !== null) {
+    return null
+  }
+  return remotes.length === 0 ? text.noRemote : text.pushNeedsRemote
+}
+
+/** Notes for the current branch's menu: one line per distinct reason an item is off. */
+export function syncNotes(
+  repo: RepoState,
+  branch: Branch,
+  remotes: readonly string[],
+  text: Text
+): string[] {
+  if (repo.operation !== null) {
+    return [text.operationPaused(text.operation(repo.operation))]
+  }
+  const notes: string[] = []
+  if (branch.upstream === null) {
+    notes.push(remotes.length === 0 ? text.noRemote : text.noUpstream)
+  }
+  if (branch.upstream === null && remotes.length > 1 && !remotes.includes('origin')) {
+    notes.push(text.pushNeedsRemote)
+  }
+  return notes
+}
+
 export function confirmCopy(
   action: BranchAction,
   branch: Branch,
   current: string,
-  text: Text
+  text: Text,
+  remotes: readonly string[] = []
 ): { title: string; detail: string } {
+  if (action === 'pull') {
+    return { title: text.pullTitle(branch.name), detail: text.pullDetail }
+  }
+  if (action === 'push') {
+    const remote = pushRemote(branch, remotes)
+    const target = branch.upstream ?? (remote === null ? branch.name : `${remote}/${branch.name}`)
+    return {
+      title: text.pushTitle(branch.name),
+      detail:
+        branch.upstream === null ? text.pushSetUpstreamDetail(target) : text.pushDetail(target)
+    }
+  }
   if (action === 'merge') {
     return { title: text.mergeTitle(branch.name, current), detail: text.mergeDetail }
   }

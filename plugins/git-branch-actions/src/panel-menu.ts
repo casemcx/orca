@@ -43,8 +43,15 @@ function line(text: string, tone: Tone | 'plain' = 'plain'): HTMLElement {
 export type MenuView = {
   branch: Branch
   current: string
-  /** Why every action is disabled, or null. */
+  remotes: readonly string[]
+  /** Why merge, rebase and checkout are disabled, or null. */
   blocked: string | null
+  /** Why Update is disabled on the current branch, or null. */
+  pullBlocked: string | null
+  /** Why Push is disabled, or null. */
+  pushBlocked: string | null
+  /** Lines above the current branch's Fetch / Update / Push items. */
+  syncNotes: readonly string[]
   note: { tone: Tone; text: string } | null
   /** A refused or failed action's message. */
   failure: string | null
@@ -55,28 +62,45 @@ export type MenuView = {
 
 /** Every control carries `data-action`; src/panel.ts reads it from the click. */
 export function menu(view: MenuView, text: Text): HTMLElement {
-  const { branch, current, blocked, note, failure, pending, busy } = view
+  const { branch, current, remotes, blocked, note, failure, pending, busy } = view
   const node = el('div', { class: 'menu', attrs: { role: 'menu' } })
   if (pending === null) {
-    node.append(
-      el(
-        'div',
-        { class: 'm-head' },
-        el('span', { class: 'm-name', text: branch.name }),
-        note === null ? null : line(note.text, note.tone),
-        blocked === null ? null : line(blocked),
-        failure === null ? null : el('div', { class: 'm-note danger', text: failure })
-      )
+    const head = el(
+      'div',
+      { class: 'm-head' },
+      el('span', { class: 'm-name', text: branch.name }),
+      note === null || branch.current ? null : line(note.text, note.tone),
+      failure === null ? null : el('div', { class: 'm-note danger', text: failure })
     )
+    if (branch.current) {
+      for (const syncNote of view.syncNotes) {
+        head.append(line(syncNote))
+      }
+    } else if (blocked !== null) {
+      head.append(line(blocked))
+    }
+    node.append(head)
+    if (branch.current) {
+      const fetchDisabled = busy || remotes.length === 0
+      node.append(
+        item('fetch', text.fetch, fetchDisabled),
+        item('pull', text.pull, busy || view.pullBlocked !== null),
+        item('push', text.push, busy || view.pushBlocked !== null)
+      )
+      return node
+    }
     const disabled = blocked !== null || busy
     node.append(
       item('merge', text.mergeInto(current), disabled),
       item('rebase', text.rebaseOnto(current), disabled),
       item('checkout', text.checkout, disabled)
     )
+    if (branch.ref.startsWith('refs/heads/')) {
+      node.append(item('push', text.push, busy || view.pushBlocked !== null))
+    }
     return node
   }
-  const copy = confirmCopy(pending, branch, current, text)
+  const copy = confirmCopy(pending, branch, current, text, remotes)
   node.append(
     el(
       'div',

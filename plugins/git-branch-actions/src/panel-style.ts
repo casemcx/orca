@@ -34,8 +34,10 @@ export const PANEL_STYLE = `
   }
   #root { padding: 12px; }
   button { font: inherit; color: inherit; }
-  .head { display: flex; align-items: center; justify-content: space-between; height: 24px; margin-bottom: 8px; }
+  .head { display: flex; align-items: center; gap: 8px; height: 24px; margin-bottom: 8px; }
   .title { margin: 0; font-size: 14px; font-weight: 600; }
+  .tools { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+  .tools .btn { height: 22px; padding: 0 8px; }
   .icon-btn {
     display: inline-flex; flex: none; align-items: center; justify-content: center;
     width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--control);

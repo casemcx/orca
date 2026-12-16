@@ -1,15 +1,12 @@
 // An HTML panel: Orca serves a page that loads this file as a module and injects `window.orca`
 // before it runs. It only draws and asks; every git call goes through the worker
 // (`orca.plugin.request`), typed by src/protocol.ts.
-import { strings } from './copy'
-import type { BranchAction, BranchListing, MergePreview } from './protocol'
-import { blockedReason, findBranch, previewNote, type Tone } from './panel-copy'
-import { menu, placeMenu } from './panel-menu'
+import { findBranch } from './panel-copy'
+import { render } from './panel-render'
+import { closeMenu, currentBranch, hideMenu, state } from './panel-state'
 import { PANEL_STYLE } from './panel-style'
-import { el, empty, head, notice, tree } from './panel-view'
-
-/** Orca's UI language; the worker has none of its own, so every request carries it. */
-const text = strings(orca.locale)
+import { el } from './panel-view'
+import type { BranchAction, BranchActionResult } from './protocol'
 
 const REQUEST = {
   merge: 'branch.merge',
@@ -17,47 +14,8 @@ const REQUEST = {
   checkout: 'branch.checkout'
 } as const
 
-const state = {
-  /** The focused workspace's id, from `workspace.readContext`. */
-  workspaceId: null as string | null,
-  listing: null as BranchListing | null,
-  loading: true,
-  busy: false,
-  /** The branch whose menu is open, by full ref name. */
-  selected: null as string | null,
-  /** Where the menu opens: at the pointer, or at the row when null. */
-  at: null as { x: number; y: number } | null,
-  /** Open the menu with its first item focused, as a keyboard does. */
-  byKeyboard: false,
-  preview: null as MergePreview | null,
-  /** The action waiting for Confirm. */
-  pending: null as BranchAction | null,
-  /** A refused or failed action's message, shown in the open menu. */
-  failure: null as string | null,
-  notice: null as { tone: Tone; text: string } | null,
-  collapsed: new Set<string>()
-}
-
 /** False until the first read settles, so the context every subscriber gets first is not read twice. */
 let ready = false
-let menuNode: HTMLElement | null = null
-
-function closeMenu(): void {
-  state.selected = null
-  state.at = null
-  state.preview = null
-  state.pending = null
-  state.failure = null
-}
-
-/** Takes the menu off the page without redrawing the tree, so a click that started outside it
- *  still reaches the control under the pointer. */
-function hideMenu(): void {
-  closeMenu()
-  menuNode?.remove()
-  menuNode = null
-  document.querySelector('.row.selected')?.classList.remove('selected')
-}
 
 async function load(): Promise<void> {
   state.loading = true
@@ -104,18 +62,55 @@ function openMenu(ref: string, at: { x: number; y: number } | null, byKeyboard: 
   state.notice = null
   render()
   const id = state.workspaceId
-  if (id === null) {
+  const branch = state.listing?.ok === true ? findBranch(state.listing, ref) : null
+  // The current branch's menu is fetch / update / push; a merge preview does not belong there.
+  if (id === null || branch?.current) {
     return
   }
   void orca.plugin
     .request('branch.preview', { workspaceId: id, ref, locale: orca.locale }, { timeoutMs: 60000 })
     .then((answer) => {
-      if (state.selected === ref) {
+      if (state.selected === ref && state.pending === null) {
         state.preview = answer
         render()
       }
     })
     .catch(() => undefined)
+}
+
+/** Opens the confirm step for Update or Push of the branch checked out here. */
+function askCurrent(action: 'pull' | 'push'): void {
+  const branch = currentBranch()
+  if (branch === null || state.busy) {
+    return
+  }
+  state.selected = branch.ref
+  state.at = null
+  state.byKeyboard = true
+  state.preview = null
+  state.pending = action
+  state.failure = null
+  state.notice = null
+  render()
+}
+
+function requestAction(
+  action: BranchAction,
+  workspaceId: string,
+  ref: string
+): Promise<BranchActionResult> {
+  const locale = orca.locale
+  const timeoutMs = 120000
+  if (action === 'fetch') {
+    return orca.plugin.request('repo.fetch', { workspaceId, locale }, { timeoutMs })
+  }
+  if (action === 'pull') {
+    return orca.plugin.request('repo.pull', { workspaceId, locale }, { timeoutMs })
+  }
+  if (action === 'push') {
+    return orca.plugin.request('branch.push', { workspaceId, ref, locale }, { timeoutMs })
+  }
+  return orca.plugin.request(REQUEST[action], { workspaceId, ref, locale }, { timeoutMs })
 }
 
 async function run(action: BranchAction, ref: string): Promise<void> {
@@ -127,16 +122,15 @@ async function run(action: BranchAction, ref: string): Promise<void> {
   state.failure = null
   render()
   try {
-    const answer = await orca.plugin.request(
-      REQUEST[action],
-      { workspaceId: id, ref, locale: orca.locale },
-      { timeoutMs: 120000 }
-    )
+    const answer = await requestAction(action, id, ref)
     if (answer.ok) {
       state.notice = {
         tone: answer.outcome === 'conflicts' ? 'warning' : 'success',
         text: answer.message
       }
+      closeMenu()
+    } else if (action === 'fetch') {
+      state.notice = { tone: 'danger', text: answer.message }
       closeMenu()
     } else {
       state.failure = answer.message
@@ -155,6 +149,19 @@ async function run(action: BranchAction, ref: string): Promise<void> {
 function act(action: string | undefined): void {
   if (action === 'refresh') {
     void load()
+    return
+  }
+  if (action === 'fetch') {
+    closeMenu()
+    void run('fetch', '')
+    return
+  }
+  if (action === 'pull-current') {
+    askCurrent('pull')
+    return
+  }
+  if (action === 'push-current') {
+    askCurrent('push')
     return
   }
   if (action === 'dismiss') {
@@ -176,79 +183,16 @@ function act(action: string | undefined): void {
     if (state.pending !== null) {
       void run(state.pending, ref)
     }
-  } else if (action === 'merge' || action === 'rebase' || action === 'checkout') {
+  } else if (
+    action === 'merge' ||
+    action === 'rebase' ||
+    action === 'checkout' ||
+    action === 'pull' ||
+    action === 'push'
+  ) {
     state.pending = action
     state.failure = null
     render()
-  }
-}
-
-function render(): void {
-  const root = document.getElementById('root')
-  if (root === null) {
-    return
-  }
-  const { listing } = state
-  const nodes: Node[] = [
-    head(
-      {
-        disabled: state.loading || state.busy || state.workspaceId === null,
-        loading: state.loading
-      },
-      text
-    )
-  ]
-  if (state.notice !== null) {
-    nodes.push(notice(state.notice.tone, state.notice.text, text, 'dismiss'))
-  }
-  // A refresh keeps the list it has; only the first read has nothing to show.
-  if (listing === null && state.loading) {
-    nodes.push(empty(null, text.reading, 'refresh'))
-  }
-  if (state.workspaceId === null && !state.loading) {
-    nodes.push(empty(text.noWorkspace, text.noWorkspaceHint, 'branch'))
-  }
-  if (listing !== null && !listing.ok) {
-    nodes.push(notice('danger', `${listing.code}: ${listing.message}`, text, 'retry'))
-  }
-  const open =
-    listing?.ok === true && state.selected !== null ? findBranch(listing, state.selected) : null
-  if (listing?.ok === true) {
-    const repo = listing.state
-    // The current branch is the checked row in the tree; only a detached HEAD has none.
-    if (repo.current === null) {
-      nodes.push(notice('plain', text.detached(repo.detachedAt ?? ''), text))
-    }
-    if (repo.operation !== null) {
-      nodes.push(notice('plain', text.operationInProgress(text.operation(repo.operation)), text))
-    }
-    if (repo.dirty) {
-      nodes.push(notice('plain', text.dirty, text))
-    }
-    nodes.push(tree(listing, state.selected, state.collapsed, text))
-  }
-  menuNode = null
-  if (listing?.ok === true && open !== null && state.selected !== null) {
-    menuNode = menu(
-      {
-        branch: open,
-        current: listing.state.current ?? text.currentBranch,
-        blocked: blockedReason(listing.state, open, text),
-        note: previewNote(state.preview, text),
-        failure: state.failure,
-        pending: state.pending,
-        busy: state.busy
-      },
-      text
-    )
-    nodes.push(menuNode)
-  }
-  root.replaceChildren(...nodes)
-  if (menuNode !== null && state.selected !== null) {
-    placeMenu(menuNode, state.at, state.selected)
-    if (state.byKeyboard) {
-      menuNode.querySelector<HTMLElement>('.item:not(:disabled), .btn:not(:disabled)')?.focus()
-    }
   }
 }
 
@@ -299,7 +243,7 @@ root.addEventListener('keydown', (event) => {
 document.addEventListener('mousedown', (event) => {
   const target = event.target as Node
   if (
-    menuNode?.contains(target) ||
+    state.menuNode?.contains(target) ||
     (target instanceof Element && target.closest('.row') !== null)
   ) {
     return
