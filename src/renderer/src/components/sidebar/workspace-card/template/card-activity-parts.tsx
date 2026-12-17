@@ -2,7 +2,6 @@ import React, { Suspense } from 'react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import type { WorktreeCardController } from '../controller/use-worktree-card-controller'
 import WorktreeCardAgents from '../activity/WorktreeCardAgents'
-import { WorktreeCardAgentMarkStack } from '../activity/WorktreeCardAgentMarkStack'
 import { WorktreeCardPortsTrigger } from '../details/WorktreeCardPorts'
 import { WorktreeCardLineAgents } from '../activity/worktree-card-line-agents'
 import { WorktreeCardLineAgentMore } from '../activity/worktree-card-line-agent-more'
@@ -65,18 +64,8 @@ export const CARD_ACTIVITY_PARTS = {
     <WorktreeCardAgents
       worktreeId={card.worktree.id}
       executionHostId={card.worktree.hostId}
-      newCardStyle={card.newCardStyleV2}
       // Why: counterbalance the card stack gap so agents right after the title read as one group.
       className={props.tight === true ? '-mt-1' : 'mt-0'}
-    />
-  )),
-  AgentMarkStack: part(['hasHoverDetails'], (props, _children, card) => (
-    <WorktreeCardAgentMarkStack
-      worktreeId={card.worktree.id}
-      executionHostId={card.worktree.hostId}
-      agents={card.inlineAgentRows}
-      onHoverOpenChange={card.detailsHoverControl.handleHoverOpenChange}
-      hasHoverDetails={props.hasHoverDetails === true}
     />
   )),
   LineAgents: part([], (_props, _children, card) => (

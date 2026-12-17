@@ -50,25 +50,16 @@ function Cards({ showProjectName = false }: { showProjectName?: boolean }) {
   )
 }
 
-export const collapsed = defineFixture({
+export const cards = defineFixture({
   width: 320,
   setup: () => seedWorkspaces(seeds, now),
   render: () => <Cards />
 })
 
-export const expanded = defineFixture({
-  ...collapsed,
-  interact: (frame) => {
-    frame
-      .querySelectorAll<HTMLButtonElement>('[data-worktree-agent-mark-stack]')
-      .forEach((button) => button.click())
-  }
-})
-
-export const narrow = defineFixture({ ...collapsed, width: 220 })
+export const narrow = defineFixture({ ...cards, width: 220 })
 
 export const pendingPrompts = defineFixture({
-  ...collapsed,
+  ...cards,
   setup: () => {
     seedWorkspaces(seeds, now)
     recordHeldBrowserPagePrompt('fixture-pending-page', 'disclosure-single')
@@ -77,12 +68,12 @@ export const pendingPrompts = defineFixture({
 })
 
 export const projectName = defineFixture({
-  ...collapsed,
+  ...cards,
   render: () => <Cards showProjectName />
 })
 
 export const childAgents = defineFixture({
-  ...collapsed,
+  ...cards,
   setup: () => {
     seedWorkspaces(seeds, now)
     useAppStore.setState((state) => {

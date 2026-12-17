@@ -27,10 +27,9 @@
     "details": "!vars.hasWindowMarker && ((vars.v2 ? (links.nonReviewCount != null && links.nonReviewCount > 0) : links.count > 0) || (options.show.issue && links.issue) || (options.show.linearIssue && links.linearIssue) || (options.show.jiraIssue && links.jiraIssue) || (!vars.newStyle && !place.compactLine && options.show.pr && review != null) || (options.show.comment && vars.hasComment) || (options.show.automation && provenance.automation) || (options.show.cli && provenance.cli && !place.compactLine) || provenance.bot)",
     "ports": "!vars.hasWindowMarker && options.show.ports && ports.count > 0 && !place.compactLine",
     "indicators": "vars.details || vars.ports",
-    "line2Agents": "vars.v2 && options.show.inlineAgents && options.agentRows == 'compact' && agents != null && (agents.roots ?? agents.count) > 1",
     "portsInMeta": "vars.v2 && vars.ports && (vars.identityInMeta || vars.branch)",
     "line2Children": "vars.v2 && lineage.toggleable",
-    "line2Lead": "vars.projectNameInMeta || vars.line2Children || vars.line2Agents || vars.identityInMeta || vars.conflict || git.cacheTimerActive",
+    "line2Lead": "vars.projectNameInMeta || vars.line2Children || vars.identityInMeta || vars.conflict || git.cacheTimerActive",
     "line2Present": "vars.line2Lead || vars.hostBadge",
     "metaLead": "vars.projectNameInMeta || vars.hostBadge || vars.folderInMeta || vars.branch || (vars.v1 && vars.identityInMeta) || vars.detachedInMeta || vars.conflict || git.cacheTimerActive",
     "metaIndicators": "vars.metaRow && vars.indicators && (vars.v2 ? vars.line2Present : vars.classic || vars.metaLead)",
@@ -219,11 +218,6 @@
                     "inline": true,
                     "hasHoverDetails": "=vars.hoverDetails && !ws.isRenaming"
                   }
-                },
-                {
-                  "el": "AgentMarkStack",
-                  "when": "vars.line2Agents",
-                  "props": { "hasHoverDetails": "=vars.hoverDetails && !ws.isRenaming" }
                 },
                 {
                   "el": "HostBadge",

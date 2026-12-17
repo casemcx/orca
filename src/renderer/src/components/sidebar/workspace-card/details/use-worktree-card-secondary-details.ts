@@ -1,6 +1,5 @@
 import { useAppStoreFields } from '@/store/use-app-store-keys'
-import React, { useCallback, useMemo } from 'react'
-import { buildAgentRowLineageTree } from '@/components/dashboard/rows/agent-row-lineage-model'
+import React, { useCallback } from 'react'
 import type { WorktreeMeta } from '../../../../../../shared/worktree/meta-types'
 import type { WorkspaceAttachment } from '../../../../../../shared/worktree/types'
 import type { WorkspaceAttachmentMutation } from '../../../../../../shared/workspace-attachments/workspace-attachment-mutation'
@@ -19,8 +18,6 @@ import { openLinkedUrlInWorkspaceBrowser } from './worktree-card-linked-url-open
 import './WorktreeCardMeta'
 import { hasWorktreeCardDetails } from '../metadata/WorktreeCardMetaBadges'
 import { usePromptCacheCountdownStartedAt } from '../activity/CacheTimer'
-import { useIsWorktreePickingSendTarget } from '../activity/use-worktree-agent-send-targets'
-import { useWorktreeAgentExpansionState } from '../activity/worktree-card-agents-expansion-state'
 import { useWorktreeAgentRows } from '../activity/useWorktreeAgentRows'
 import type { WorktreeCardSecondaryDetailsInputs } from './worktree-card-secondary-details-inputs'
 import { useWorktreeBot } from '@/components/bots/use-worktree-bot'
@@ -90,28 +87,8 @@ export function useWorktreeCardSecondaryDetails({
     newCardStyle || showInlineAgentList,
     worktree.hostId
   )
-  const inlineAgentRootCount = useMemo(
-    () => buildAgentRowLineageTree(inlineAgentRows).rootRows.length,
-    [inlineAgentRows]
-  )
-  const canFoldInV2 =
-    newCardStyleV2 &&
-    showInlineAgentList &&
-    agentActivityDisplayMode === 'compact' &&
-    inlineAgentRootCount > 1
-  const { compactRootListExpanded } = useWorktreeAgentExpansionState(
-    worktree.id,
-    worktree.hostId,
-    canFoldInV2
-  )
-  const pickingSendTarget = useIsWorktreePickingSendTarget(worktree.id, canFoldInV2)
-  // Why: must match WorktreeCardAgentsGate's fold, which unfolds while picking a send target.
-  const foldedInNewStyle = canFoldInV2 && !pickingSendTarget && !compactRootListExpanded
   const inlineAgentRowsVisible =
-    showInlineAgentList &&
-    agentActivityDisplayMode === 'compact' &&
-    inlineAgentRows.length > 0 &&
-    !foldedInNewStyle
+    showInlineAgentList && agentActivityDisplayMode === 'compact' && inlineAgentRows.length > 0
   const showAggregateCacheTimer = !compactCards && !inlineAgentRowsVisible
   const handleOpenGitHubIssueInOrca = useCallback(
     (e: React.MouseEvent) => {

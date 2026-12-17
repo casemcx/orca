@@ -22,8 +22,6 @@ import {
   type HostScopedWorktreeKey
 } from '../../../../../../shared/worktree/host-qualified-identity'
 import { selectAgentRowsUnread } from '../activity/worktree-card-agent-ack-inputs'
-import { useIsWorktreePickingSendTarget } from '../activity/use-worktree-agent-send-targets'
-import { useWorktreeAgentExpansionState } from '../activity/worktree-card-agents-expansion-state'
 import { selectWorktreeActivityStatus } from '../activity/use-worktree-activity-status'
 import { useHostScopedWorktreeActivityStatuses } from '../activity/use-worktree-activity-statuses'
 import type { WorktreeCardController } from '../controller/use-worktree-card-controller'
@@ -102,7 +100,7 @@ export type TitleStatus = {
   exceptions: readonly SlotException[]
   /** Bold title: any unread the card holds, including a visible agent line's. */
   unread: boolean
-  /** Unread the visible agent lines don't show: folded lines, collapsed child workspaces, the workspace's own mark. */
+  /** Unread the visible agent lines don't show: hidden lines, collapsed child workspaces, the workspace's own mark. */
   hiddenUnread: boolean
   pendingBrowserPrompt: boolean
   /** The lane status collapsed descendants claim (needs you, failed, working); null when quiet. */
@@ -188,17 +186,7 @@ export function WorktreeCardTitleStatusProvider({
     (map) => Boolean(map[identity]),
     false
   )
-  // Only several conversations fold behind the mark stack; a lone one shows right under the title.
-  const canFoldBehindSummary =
-    showInlineAgentList && signals.rootCount > 1 && card.agentActivityDisplayMode === 'compact'
-  const pickingSendTarget = useIsWorktreePickingSendTarget(worktree.id, canFoldBehindSummary)
-  const { compactRootListExpanded } = useWorktreeAgentExpansionState(
-    worktree.id,
-    worktree.hostId,
-    canFoldBehindSummary
-  )
-  const foldedBehindSummary = canFoldBehindSummary && !compactRootListExpanded && !pickingSendTarget
-  const linesShown = showInlineAgentList && signals.rootCount > 0 && !foldedBehindSummary
+  const linesShown = showInlineAgentList && signals.rootCount > 0
   const descendants = lineageDescendantIdentities ?? NO_DESCENDANTS
   const hiddenDescendants = lineageCollapsed ? descendants : NO_DESCENDANTS
   const lineage = useLineageSlotSummary(descendants, lineageCollapsed)

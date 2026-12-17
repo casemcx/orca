@@ -180,7 +180,7 @@ export function WorktreeCardStatusSlot({
   const passiveStatusAnnouncement = hasHeldBrowserPrompt
     ? `${statusWithUnread} · ${pendingPromptLabel}`
     : statusWithUnread
-  // The lane holds the card's only unread dot (agent rows and the folded pill draw none), so it
+  // The lane holds the card's only unread dot (agent rows draw none), so it
   // stays on over working/permission glyphs; the corner ring keeps it legible against them.
   const showPassiveAlert = showStatus && (newCardStyle ? hasAlertDot : hasHeldBrowserPrompt)
   const passiveAlertSizeClassName = newCardStyle ? 'size-5' : 'size-4'

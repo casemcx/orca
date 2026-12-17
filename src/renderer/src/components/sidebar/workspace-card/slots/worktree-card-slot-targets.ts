@@ -24,7 +24,6 @@ import {
   workspaceLiveMarkerTabIds
 } from '@/store/slices/workspace-attention/workspace-live-markers'
 import { activateWorktreeAgentPane } from '../activity/use-worktree-agent-activation'
-import { expandWorktreeAgentList } from '../activity/worktree-card-agents-expansion-state'
 import type { SlotAgentSignals } from './worktree-card-slot-agent-signals'
 import type { SlotLineKind, SlotLineSignal } from './worktree-card-slot-signal'
 
@@ -208,7 +207,7 @@ export function workspaceUnreadTargetsOutsideAgentRows(
   ).filter((candidate) => candidate.paneKey === null)
 }
 
-/** Open the target the way its own row would, after unfolding its card's agent list. */
+/** Open the target the way its own row would. */
 export function openSlotTarget(target: SlotTarget): void {
   if (target.tabId !== undefined) {
     activateUnreadTab(
@@ -229,7 +228,6 @@ export function openSlotTarget(target: SlotTarget): void {
     activateAndRevealWorkspace(target.worktreeId, { executionHostId: target.executionHostId })
     return
   }
-  expandWorktreeAgentList(target.worktreeId, target.executionHostId)
   activateWorktreeAgentPane(target.worktreeId, tabId, target.paneKey, target.executionHostId)
 }
 

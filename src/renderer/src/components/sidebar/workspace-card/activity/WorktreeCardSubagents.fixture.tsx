@@ -2,10 +2,7 @@ import { useAppStore } from '@/store'
 import { acceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
 import WorktreeCardAgents from './WorktreeCardAgents'
-import {
-  clearWorktreeAgentExpansionStateForTests,
-  seedWorktreeAgentExpansionStateForTests
-} from './worktree-card-agents-expansion-state'
+import { clearWorktreeAgentExpansionStateForTests } from './worktree-card-agents-expansion-state'
 import type { AgentStatusEntry } from '../../../../../../shared/agent-status/contracts/agent-status-types'
 import type { AgentChildWorkView } from '../../../../../../shared/agent-status/child-work/agent-status-child-work-view'
 import type { TerminalTab } from '../../../../../../shared/workspace-layout/terminal-tab-types'
@@ -196,11 +193,6 @@ function modelRows(mode: 'compact' | 'full', width: number) {
     store: { agentActivityDisplayMode: mode },
     setup: () => {
       setup(worktreeId, MODEL_ROWS)()
-      seedWorktreeAgentExpansionStateForTests(worktreeId, {
-        expandedLineageParents: new Set(),
-        expandedIdleChildGroups: new Set(),
-        compactRootListExpanded: true
-      })
     },
     render: () => render(worktreeId),
     interact: async (frame) => {

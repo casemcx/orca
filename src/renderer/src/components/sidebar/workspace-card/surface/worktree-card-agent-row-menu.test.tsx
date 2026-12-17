@@ -10,10 +10,7 @@ import { acceptedAgentStatuses } from '@/store/slices/agent-status/status-owners
 import { makeWorktree } from '@/store/slices/worktrees/worktree.test-fixture'
 import { chatPaneKey } from '../../../../../../shared/agent-session/view/structured-agent-session-projection'
 import type { Tab } from '../../../../../../shared/workspace-layout/tab-groups/tab-types'
-import {
-  clearWorktreeAgentExpansionStateForTests,
-  seedWorktreeAgentExpansionStateForTests
-} from '../activity/worktree-card-agents-expansion-state'
+import { clearWorktreeAgentExpansionStateForTests } from '../activity/worktree-card-agents-expansion-state'
 import WorktreeCard from './WorktreeCard'
 
 const declineConfirmation = async (): Promise<boolean> => false
@@ -51,11 +48,6 @@ function renderAgentCard(mode: 'compact' | 'full') {
     createdAt: 1
   }
   const paneKey = chatPaneKey(tab.entityId)
-  seedWorktreeAgentExpansionStateForTests(worktree.id, {
-    expandedLineageParents: new Set(),
-    expandedIdleChildGroups: new Set(),
-    compactRootListExpanded: true
-  })
   useAppStore.setState({
     repos: [TEST_REPO],
     worktreesByRepo: { [TEST_REPO.id]: [worktree] },

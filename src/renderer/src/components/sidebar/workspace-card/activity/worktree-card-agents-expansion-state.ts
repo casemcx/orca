@@ -9,15 +9,13 @@ export type WorktreeAgentExpansionState = {
   // Child lists start collapsed so spawning subagents cannot grow the card and shift the sidebar.
   expandedLineageParents: ReadonlySet<string>
   expandedIdleChildGroups: ReadonlySet<string>
-  compactRootListExpanded: boolean
 }
 
 const EMPTY_PANE_KEYS: ReadonlySet<string> = new Set()
 
 const DEFAULT_EXPANSION_STATE: WorktreeAgentExpansionState = {
   expandedLineageParents: EMPTY_PANE_KEYS,
-  expandedIdleChildGroups: EMPTY_PANE_KEYS,
-  compactRootListExpanded: false
+  expandedIdleChildGroups: EMPTY_PANE_KEYS
 }
 
 // Retain disclosures across virtualizer/lineage remounts in a bounded renderer-session cache; reload resets them.
@@ -56,31 +54,13 @@ function persistExpansionState(
 ): void {
   // Refresh LRU order and retain only non-default disclosures.
   expansionByKey.delete(key)
-  if (
-    state.compactRootListExpanded ||
-    state.expandedLineageParents.size > 0 ||
-    state.expandedIdleChildGroups.size > 0
-  ) {
+  if (state.expandedLineageParents.size > 0 || state.expandedIdleChildGroups.size > 0) {
     expansionByKey.set(key, state)
     trimPersistedExpansions()
   }
 }
 
 const expansionListeners = new Map<HostScopedWorktreeKey, Set<() => void>>()
-
-/** Unfold a card's agent list from outside the card, e.g. when a rolled-up slot opens one of its agents. */
-export function expandWorktreeAgentList(
-  worktreeId: string,
-  executionHostId: ExecutionHostId | undefined
-): void {
-  const key = expansionKey(worktreeId, executionHostId)
-  const base = readExpansionState(key)
-  if (base.compactRootListExpanded) {
-    return
-  }
-  persistExpansionState(key, { ...base, compactRootListExpanded: true })
-  notifyExpansion(key)
-}
 
 function notifyExpansion(key: HostScopedWorktreeKey): void {
   for (const listener of expansionListeners.get(key) ?? []) {
@@ -114,30 +94,19 @@ function toggleKey(keys: ReadonlySet<string>, key: string): ReadonlySet<string> 
 export type WorktreeAgentExpansionControls = {
   expandedLineageParents: ReadonlySet<string>
   expandedIdleChildGroups: ReadonlySet<string>
-  compactRootListExpanded: boolean
   toggleLineageParent: (paneKey: string) => void
   toggleIdleChildGroup: (parentPaneKey: string) => void
-  toggleCompactRootList: () => void
 }
-
-const noopUnsubscribe = (): void => {}
-const subscribeToNothing = (): (() => void) => noopUnsubscribe
-const getDefaultExpansionState = (): WorktreeAgentExpansionState => DEFAULT_EXPANSION_STATE
 
 /** Restore each worktree’s disclosures across virtualizer and sibling-lineage remounts. */
 export function useWorktreeAgentExpansionState(
   worktreeId: string,
-  executionHostId: ExecutionHostId | undefined,
-  enabled = true
+  executionHostId: ExecutionHostId | undefined
 ): WorktreeAgentExpansionControls {
   const key = expansionKey(worktreeId, executionHostId)
   const subscribe = useCallback((listener: () => void) => subscribeExpansion(key, listener), [key])
   const getSnapshot = useCallback(() => readExpansionState(key), [key])
-  const current = useSyncExternalStore(
-    enabled ? subscribe : subscribeToNothing,
-    enabled ? getSnapshot : getDefaultExpansionState,
-    enabled ? getSnapshot : getDefaultExpansionState
-  )
+  const current = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 
   const commit = useCallback(
     (next: WorktreeAgentExpansionState) => {
@@ -166,18 +135,11 @@ export function useWorktreeAgentExpansionState(
     [commit, key]
   )
 
-  const toggleCompactRootList = useCallback(() => {
-    const base = readExpansionState(key)
-    commit({ ...base, compactRootListExpanded: !base.compactRootListExpanded })
-  }, [commit, key])
-
   return {
     expandedLineageParents: current.expandedLineageParents,
     expandedIdleChildGroups: current.expandedIdleChildGroups,
-    compactRootListExpanded: current.compactRootListExpanded,
     toggleLineageParent,
-    toggleIdleChildGroup,
-    toggleCompactRootList
+    toggleIdleChildGroup
   }
 }
 

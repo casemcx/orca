@@ -5,7 +5,6 @@ import type { Worktree } from '../../../../shared/worktree/types'
 import { composeWorktreeHostIdentity } from '../../../../shared/worktree/host-qualified-identity'
 import { folderWorkspaceToWorktree } from '../../../../shared/folder-workspaces/folder-workspace-worktree'
 import WorktreeCard from './workspace-card/surface/WorktreeCard'
-import * as agentExpansion from './workspace-card/activity/worktree-card-agents-expansion-state'
 import * as rows from './worktree-list/rows/indentation'
 import {
   FIXTURE_REPO,
@@ -304,15 +303,6 @@ function worktreesFor(seeds: readonly WorkspaceSeed[], now: number): Map<string,
   return new Map(seeds.map((seed) => [seed.id, makeWorktree(seed, now)]))
 }
 
-function seedOpenCards(ids: readonly string[]): void {
-  const state = {
-    expandedLineageParents: new Set<string>(),
-    expandedIdleChildGroups: new Set<string>(),
-    compactRootListExpanded: true
-  }
-  ids.forEach((id) => agentExpansion.seedWorktreeAgentExpansionStateForTests(id, state))
-}
-
 const now = Date.now()
 const flatWorktrees = worktreesFor(FLAT, now)
 const nestedWorktrees = worktreesFor(NESTED, now)
@@ -339,7 +329,6 @@ export const exceptions = defineFixture({
   width: SIDEBAR_WIDTH,
   setup: () => {
     seedWorkspaces(FLAT, now)
-    seedOpenCards(['wt-needs'])
   },
   render: () => <FlatList />
 })
@@ -349,7 +338,6 @@ export const nesting = defineFixture({
   setup: () => {
     seedWorkspaces(NESTED, now)
     // The parent isn't opened by hand: it's open because it holds the active child.
-    seedOpenCards(['wt-child'])
     useAppStore.setState({ activeWorktreeId: 'wt-child' })
   },
   render: () => (
@@ -385,7 +373,6 @@ export const agentsExpanded = defineFixture({
   width: SIDEBAR_WIDTH,
   setup: () => {
     seedWorkspaces(FLAT, now)
-    seedOpenCards(FLAT.map((seed) => seed.id))
   },
   render: () => <FlatList />
 })
@@ -406,7 +393,6 @@ export const classicUnreadDotsExpanded = defineFixture({
   ...unreadDots,
   setup: () => {
     seedWorkspaces(UNREAD_DOTS, now)
-    seedOpenCards(UNREAD_DOTS.map((seed) => seed.id))
     useAppStore.setState((state) => ({
       settings: state.settings
         ? { ...state.settings, experimentalNewWorktreeCardStyle: false }
