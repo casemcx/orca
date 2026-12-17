@@ -23,7 +23,6 @@ export type RepoState = {
   /** `null` when HEAD is detached. */
   current: string | null
   detachedAt: string | null
-  dirty: boolean
   /** The paused operation (`merge`, `rebase`, `cherry-pick`, `revert`), or null. */
   operation: string | null
 }
@@ -80,8 +79,12 @@ declare module 'orca' {
       input: { workspaceId: string; locale: string }
       output: BranchActionResult
     }
-    'repo.pull': {
-      input: { workspaceId: string; locale: string }
+    'branch.pull': {
+      input: { workspaceId: string; ref: string; locale: string }
+      output: BranchActionResult
+    }
+    'branch.sync': {
+      input: { workspaceId: string; ref: string; locale: string }
       output: BranchActionResult
     }
     'branch.push': {

@@ -1,7 +1,7 @@
 // The panel's DOM: the header, the notices and the branch tree. It draws what it is given;
 // src/panel.ts owns the state and the events.
 import type { Text } from './copy'
-import type { Listing, Tone } from './panel-copy'
+import type { Listing, PrimarySync, Tone } from './panel-copy'
 import { icon, TONE_ICON, type IconName } from './panel-icons'
 import type { Branch } from './protocol'
 
@@ -31,30 +31,8 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node
 }
 
-function tool(action: string, label: string, disabled: boolean, title: string): HTMLButtonElement {
-  const node = el('button', {
-    class: 'btn',
-    text: label,
-    attrs: { type: 'button', 'data-action': action, title }
-  })
-  node.disabled = disabled
-  return node
-}
-
-/** The panel title, sync actions for the current branch, and refresh. Refresh spins while a read is in flight. */
-export function head(
-  actions: {
-    disabled: boolean
-    loading: boolean
-    fetchDisabled: boolean
-    pullDisabled: boolean
-    pushDisabled: boolean
-    fetchTitle: string
-    pullTitle: string
-    pushTitle: string
-  },
-  text: Text
-): HTMLElement {
+/** The panel title and refresh. Refresh spins while a read is in flight. */
+export function head(actions: { disabled: boolean; loading: boolean }, text: Text): HTMLElement {
   const button = el(
     'button',
     {
@@ -73,15 +51,19 @@ export function head(
     'div',
     { class: 'head' },
     el('h1', { class: 'title', text: text.title }),
-    el(
-      'div',
-      { class: 'tools' },
-      tool('fetch', text.fetch, actions.disabled || actions.fetchDisabled, actions.fetchTitle),
-      tool('pull-current', text.pull, actions.disabled || actions.pullDisabled, actions.pullTitle),
-      tool('push-current', text.push, actions.disabled || actions.pushDisabled, actions.pushTitle),
-      button
-    )
+    el('div', { class: 'tools' }, button)
   )
+}
+
+/** One full-width action for the current branch, drawn above Local. */
+export function syncButton(sync: PrimarySync, busy: boolean): HTMLButtonElement {
+  const node = el('button', {
+    class: sync.quiet ? 'btn sync' : 'btn sync primary',
+    text: sync.label,
+    attrs: { type: 'button', 'data-action': sync.action, title: sync.title }
+  })
+  node.disabled = busy || sync.disabled
+  return node
 }
 
 /** One row shape for a paused operation, uncommitted changes, an action's result and a failure.

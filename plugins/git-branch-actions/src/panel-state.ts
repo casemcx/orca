@@ -1,7 +1,7 @@
 // The panel's mutable state and the menu helpers that only touch it.
 import { strings } from './copy'
-import type { Tone } from './panel-copy'
-import type { Branch, BranchAction, BranchListing, MergePreview } from './protocol'
+import type { PendingAction, Tone } from './panel-copy'
+import type { Branch, BranchListing, MergePreview } from './protocol'
 
 /** Orca's UI language; the worker has none of its own, so every request carries it. */
 export const text = strings(orca.locale)
@@ -20,7 +20,7 @@ export const state = {
   byKeyboard: false,
   preview: null as MergePreview | null,
   /** The action waiting for Confirm. */
-  pending: null as BranchAction | null,
+  pending: null as PendingAction | null,
   /** A refused or failed action's message, shown in the open menu. */
   failure: null as string | null,
   notice: null as { tone: Tone; text: string } | null,
