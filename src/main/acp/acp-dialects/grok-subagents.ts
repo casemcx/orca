@@ -119,7 +119,7 @@ export function grokSubagentNotification(update: unknown): AcpSubagentUpdate | u
     id: finished.data.subagent_id,
     ...(state ? { state } : {}),
     ...(tokens ? { tokens } : {}),
-    ...(result ? { result } : {})
+    ...(result ? { reply: result } : {})
   }
 }
 
@@ -135,7 +135,7 @@ function spawnUpdates(update: ToolCallUpdate, tool: AgentJournalToolCallItem): A
         id: completed.data.subagent_id,
         state: 'completed',
         ...named,
-        ...(result ? { result } : {})
+        ...(result ? { reply: result } : {})
       }
     ]
   }
@@ -169,7 +169,7 @@ export function grokToolSubagents(
           : subagentState(task.status)
       const result = state === 'completed' ? replyText(task.output) : undefined
       return state
-        ? [{ id: task.task_id, state, knownOnly: true, ...(result ? { result } : {}) }]
+        ? [{ id: task.task_id, state, knownOnly: true, ...(result ? { reply: result } : {}) }]
         : []
     })
   }

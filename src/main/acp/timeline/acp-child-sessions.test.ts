@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { AGENT_CHILD_WORK_LAST_MESSAGE_MAX_LENGTH } from '../../../shared/agent-status/child-work/agent-status-child-work'
+import { AGENT_JOURNAL_THREAD_SCOPE } from '../../../shared/agent-session/journal/agent-session-journal-types'
+import { GROK_ACP_DIALECT } from '../acp-dialects/grok-dialect'
 import { OPENCODE_ACP_DIALECT } from '../acp-dialects/opencode-dialect'
 import { AcpTimelineTranslator } from './acp-timeline-translator'
 
@@ -140,5 +142,103 @@ describe('OpenCode child sessions', () => {
 
     const ended = lane.subagents.drainEvidence().flatMap((e) => (e.type === 'ended' ? [e] : []))
     expect(ended.map(({ lastMessage }) => lastMessage)).toEqual([kept])
+  })
+})
+
+describe('Grok child sessions', () => {
+  it("publishes a child session's own calls and messages under the child and closes its text there", () => {
+    const lane = new AcpTimelineTranslator({ sessionId: 'root', dialect: GROK_ACP_DIALECT })
+    lane.notification(
+      '_x.ai/session_notification',
+      {
+        sessionId: 'root',
+        update: {
+          sessionUpdate: 'subagent_spawned',
+          subagent_id: 'subagent-1',
+          parent_prompt_id: 'prompt-1',
+          description: 'Check notes'
+        }
+      },
+      1
+    )
+    const call = lane.notification(
+      'session/update',
+      {
+        sessionId: 'subagent-1',
+        update: {
+          sessionUpdate: 'tool_call',
+          toolCallId: 'call-1',
+          title: 'list_dir',
+          status: 'pending'
+        }
+      },
+      2
+    )
+    const message = lane.notification(
+      'session/update',
+      {
+        sessionId: 'subagent-1',
+        update: {
+          sessionUpdate: 'agent_message_chunk',
+          content: { type: 'text', text: 'Checking' }
+        }
+      },
+      3
+    )
+    const ending = lane.notification(
+      '_x.ai/session_notification',
+      {
+        sessionId: 'subagent-1',
+        update: {
+          sessionUpdate: 'turn_completed',
+          prompt_id: 'child-prompt-1',
+          stop_reason: 'end_turn'
+        }
+      },
+      4
+    )
+    const finished = lane.notification(
+      '_x.ai/session_notification',
+      {
+        sessionId: 'root',
+        update: {
+          sessionUpdate: 'subagent_finished',
+          subagent_id: 'subagent-1',
+          status: 'completed',
+          output: 'Checking'
+        }
+      },
+      5
+    )
+    const placement = { thread: 'subagent-1', scope: AGENT_JOURNAL_THREAD_SCOPE }
+    const producer = { agentId: 'subagent-1', producerKind: 'agent' }
+
+    expect(call).toContainEqual(
+      expect.objectContaining({
+        type: 'item.open',
+        body: expect.objectContaining({ kind: 'tool-call', callId: 'call-1' }),
+        join: placement,
+        producer
+      })
+    )
+    expect(message).toContainEqual(
+      expect.objectContaining({ type: 'text.delta', text: 'Checking', join: placement, producer })
+    )
+    expect(ending).toContainEqual(
+      expect.objectContaining({
+        type: 'text.close',
+        item: { stream: 'subagent-1:agent_message_chunk' },
+        join: placement
+      })
+    )
+    expect(
+      finished.some(
+        (event) => event.type === 'item.update' && event.item.startsWith('subagent-result:')
+      )
+    ).toBe(false)
+    expect(lane.subagents.drainEvidence().findLast((edge) => edge.type === 'ended')).toMatchObject({
+      outcome: 'succeeded',
+      lastMessage: 'Checking'
+    })
   })
 })

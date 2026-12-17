@@ -20,7 +20,7 @@ import type {
   AcpDialectNotification
 } from '../acp-dialects/acp-dialect'
 import type { SessionNotification } from '../generated/acp-protocol.generated'
-import { acpNotificationEnvelopeSchema } from '../protocol/acp-session-events'
+import { acpNotificationEnvelopeSchema, readAcpSessionEvent } from '../protocol/acp-session-events'
 import { AcpChildActiveCalls } from './acp-child-active-calls'
 import { acpSubagentOutcome, type AcpSubagents } from './acp-subagents'
 import type { AcpToolTimeline } from './acp-tool-timeline'
@@ -32,7 +32,10 @@ const sessionSchema = lazyZodSchema(() => z.object({ sessionId: z.string() }))
 
 export class AcpChildSessions {
   /** ACP has no message end; a child's text closes at the next message on its channel, or when it ends. */
-  private readonly openText = new Map<string, ProviderTimelineTextItem>()
+  private readonly openText = new Map<
+    string,
+    { item: ProviderTimelineTextItem; join: ProviderTimelineJoin }
+  >()
   /** The current run's latest message: its reply if the run completes before more tool work. */
   private readonly replies = new Map<string, { item: string; text: string; final: boolean }>()
   /** Children that have not reported an ending, which a user's Stop also ends. */
@@ -72,10 +75,14 @@ export class AcpChildSessions {
 
   reconcile(id: string, state: NativeChatSubagentState, at: number): ProviderTimelineEvent[] {
     const events = this.subagents.reconcile(id, state, this.rootSessionId, at)
-    if (this.subagents.isEnded(id)) {
-      this.activeCalls.clearChild(id)
+    if (!this.subagents.isEnded(id)) {
+      return events
     }
-    return events
+    this.running.delete(id)
+    this.executing.delete(id)
+    this.replies.delete(id)
+    this.activeCalls.clearChild(id)
+    return [...events, ...this.closeText(`${id}:assistant`), ...this.closeText(`${id}:reasoning`)]
   }
 
   dispose(): void {
@@ -98,7 +105,7 @@ export class AcpChildSessions {
   ): ProviderTimelineEvent[] | undefined {
     const session = sessionSchema.safeParse(params)
     if (session.success && session.data.sessionId !== this.rootSessionId) {
-      // A child that notifies on its own session supplies only its outcome.
+      // Child session frames stay on the child, never the root.
       const id = session.data.sessionId
       const child = acpNotificationEnvelopeSchema.safeParse(params)
       if (loading || !this.subagents.has(id) || !child.success || child.data._meta?.isReplay) {
@@ -106,9 +113,12 @@ export class AcpChildSessions {
       }
       const state = this.dialect.subagentSessionEnd?.(method, params)
       if (state) {
-        this.activeCalls.clearChild(id)
+        return this.reconcile(id, state, at)
       }
-      return state ? this.subagents.reconcile(id, state, this.rootSessionId, at) : []
+      const event = method === 'session/update' ? readAcpSessionEvent(params) : null
+      return event?.kind === 'known'
+        ? this.frame(event.notification, { agentId: id, producerKind: 'agent' })
+        : []
     }
     if (extension?.disposition !== 'map' || !extension.child) {
       return undefined
@@ -217,10 +227,10 @@ export class AcpChildSessions {
       const slot = `${producer.agentId}:${channel}`
       const open = this.openText.get(slot)
       events = [
-        ...(open === undefined || textKey(open) === textKey(item) ? [] : this.closeText(slot)),
+        ...(open === undefined || textKey(open.item) === textKey(item) ? [] : this.closeText(slot)),
         { type: 'text.delta', item, channel, text: update.content.text }
       ]
-      this.openText.set(slot, item)
+      this.openText.set(slot, { item, join: placed })
       if (channel === 'assistant') {
         this.recordReply(producer.agentId, textKey(item), update.content.text)
       }
@@ -271,9 +281,8 @@ export class AcpChildSessions {
   }
 
   private closeText(slot: string): ProviderTimelineEvent[] {
-    const item = this.openText.get(slot)
+    const open = this.openText.get(slot)
     this.openText.delete(slot)
-    const join = { thread: this.rootSessionId, scope: AGENT_JOURNAL_THREAD_SCOPE }
-    return item ? [{ type: 'text.close', item, join }] : []
+    return open ? [{ type: 'text.close', item: open.item, join: open.join }] : []
   }
 }
