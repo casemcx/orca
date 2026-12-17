@@ -39,7 +39,9 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename
       '--config',
       'config/electron-builder.config.cjs',
       '--mac',
-      `dmg:${process.arch}`
+      `dmg:${process.arch}`,
+      '--publish',
+      'never'
     ],
     {
       env: {
