@@ -9,6 +9,7 @@ import { cn } from '@/lib/class-names'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { TopActivityOverflowMenu, type ActivityBarItem } from './activity-bar-buttons'
+import { runActivityBarItem } from './activity-bar-item-activation'
 import type { TopActivityBarLayout } from './activity-bar-overflow'
 import { SortableActivityButton } from './sortable-activity-button'
 import { SortableContext, horizontalListSortingStrategy } from '@dnd-kit/sortable'
@@ -65,7 +66,7 @@ export function RightSidebarTopActivityBar({
           key={item.id}
           item={item}
           active={effectiveTab === item.id}
-          onClick={(fromKeyboard) => onSelectTab(item.id, fromKeyboard)}
+          onClick={(fromKeyboard) => runActivityBarItem(item, fromKeyboard, onSelectTab)}
           layout="top"
           statusIndicator={item.id === 'checks' ? checksStatus : null}
           compact={topActivityLayout.compactIds.has(item.id)}

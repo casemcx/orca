@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/context-menu'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import type { ActivityBarItem } from './activity-bar-buttons'
+import { isSidebarActivityTab, type ActivityBarItem } from './activity-bar-buttons'
 import { moveStripActivity, reorderActivityOrders } from './activity-bar-arrangement'
 import { scheduleActivityBarFocusHandoff } from './activity-bar-focus-handoff'
 import { usePluginPanelsStore } from '@/store/plugins/catalog/plugin-contribution-catalog'
@@ -122,7 +122,7 @@ export function ActivityBarPositionMenu({
               onSelect={() => {
                 const neighbour = shown[shownIndex + 1] ?? shown[shownIndex - 1]
                 if (activeTab === selected.id) {
-                  if (neighbour) {
+                  if (neighbour && isSidebarActivityTab(neighbour.id)) {
                     selectTab(neighbour.id)
                   }
                 }

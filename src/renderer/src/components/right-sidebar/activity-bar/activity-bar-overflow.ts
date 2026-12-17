@@ -12,7 +12,7 @@ const LABELED_TAB_COMPACT_WIDTH = 30
 const LABELED_TAB_MIN_TITLE_WIDTH = 24
 
 type TopActivityItem = {
-  id: ActiveRightSidebarTab
+  id: string
   title: string
   labeledTab?: boolean
   count?: number
@@ -45,7 +45,7 @@ export type TopActivityBarLayout<T> = {
   visibleItems: T[]
   overflowItems: T[]
   /** Labeled tabs drawn as their icon alone. */
-  compactIds: ReadonlySet<ActiveRightSidebarTab>
+  compactIds: ReadonlySet<string>
 }
 
 /**
@@ -74,7 +74,7 @@ export function getTopActivityBarLayout<T extends TopActivityItem>(
     }
     return LABELED_TAB_CHROME_WIDTH + titleWidth(item) + (item.count ? LABELED_TAB_COUNT_WIDTH : 0)
   }
-  const compactIds = new Set<ActiveRightSidebarTab>()
+  const compactIds = new Set<string>()
   if (!availableWidth || !Number.isFinite(availableWidth)) {
     return { visibleItems: [...items], overflowItems: [], compactIds }
   }
@@ -98,7 +98,7 @@ export function getTopActivityBarLayout<T extends TopActivityItem>(
   // Hold the strip's padding, room for More and the open tab before filling the rest in order, so
   // pinning a titled open tab can't push the bar past its width, or squeeze its title to nothing.
   const fittedWidth = (item: T): number => buttonWidth(item, compactIds.has(item.id))
-  const visibleIds = new Set<ActiveRightSidebarTab>()
+  const visibleIds = new Set<string>()
   let used = stripPadding + TOP_ACTIVITY_MORE_BUTTON_WIDTH
   if (activeItem) {
     visibleIds.add(activeItem.id)

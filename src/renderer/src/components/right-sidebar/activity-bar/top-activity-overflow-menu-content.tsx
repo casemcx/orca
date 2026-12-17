@@ -19,6 +19,7 @@ import {
   type ActivityBarItem
 } from './activity-bar-buttons'
 import { activityItemAriaLabel, activityItemStatus } from './activity-bar-item-names'
+import { runActivityBarItem } from './activity-bar-item-activation'
 
 type CheckStatus = CoarseCheckStatus | 'cancelled'
 
@@ -82,7 +83,11 @@ export function TopActivityOverflowMenuContent({
               <DropdownMenuItem
                 // Focus on More when it opened means the keyboard opened it.
                 onSelect={() =>
-                  onSelect(item.id, focusBeforeOpenRef.current === triggerRef.current)
+                  runActivityBarItem(
+                    item,
+                    focusBeforeOpenRef.current === triggerRef.current,
+                    onSelect
+                  )
                 }
                 onKeyDown={openKeyboardContextMenu}
                 data-activity-item-id={item.id}
