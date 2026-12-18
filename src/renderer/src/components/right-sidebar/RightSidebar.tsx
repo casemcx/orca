@@ -16,6 +16,7 @@ import { measureTabTitle } from './right-sidebar-tab-title-width'
 import { keepPaneFocusPressProps } from '@/lib/overlay-interaction/focus-keeping-press'
 import { TopActivityOverflowMenu } from './activity-bar/activity-bar-buttons'
 import { SortableActivityButton } from './activity-bar/sortable-activity-button'
+import { runActivityBarItem } from './activity-bar/activity-bar-item-activation'
 import {
   activityOrderForPage,
   arrangeActivityItems,
@@ -255,7 +256,7 @@ function RightSidebarInner(): React.JSX.Element {
       item={item}
       layout="side"
       active={effectiveTab === item.id}
-      onClick={(fromKeyboard) => selectActivityTab(item.id, fromKeyboard)}
+      onClick={(fromKeyboard) => runActivityBarItem(item, fromKeyboard, selectActivityTab)}
       statusIndicator={item.id === 'checks' ? checksStatus : null}
     />
   ))

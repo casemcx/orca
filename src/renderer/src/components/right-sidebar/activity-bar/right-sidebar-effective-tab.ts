@@ -1,5 +1,5 @@
 import type { ActiveRightSidebarTab } from '../../../../../shared/ui-chrome/ui-chrome-types'
-import type { ActivityBarItem } from './activity-bar-buttons'
+import { isSidebarActivityTab, type ActivityBarItem } from './activity-bar-buttons'
 
 type ResolveRightSidebarEffectiveTabParams = {
   normalizedActiveTab: ActiveRightSidebarTab
@@ -28,13 +28,21 @@ export function resolveRightSidebarEffectiveTab({
     return rememberedFolderTab
   }
 
+  const firstPanel = (): ActiveRightSidebarTab => {
+    const panel = visibleItems.find((item) => isSidebarActivityTab(item.id))
+    if (!panel || !isSidebarActivityTab(panel.id)) {
+      throw new Error('Right sidebar activity items must include a panel tab')
+    }
+    return panel.id
+  }
+
   if (leadWithFirstTab) {
-    return visibleItems[0].id
+    return firstPanel()
   }
 
   if (isVisible(normalizedActiveTab)) {
     return normalizedActiveTab
   }
 
-  return visibleItems[0].id
+  return firstPanel()
 }

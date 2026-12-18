@@ -1,17 +1,20 @@
 // An HTML panel: Orca serves a page that loads this file as a module and injects `window.orca`
 // before it runs. It only draws and asks; every git call goes through the worker
 // (`orca.plugin.request`), typed by src/protocol.ts.
-import { findBranch } from './panel-copy'
+import { findBranch, type PendingAction } from './panel-copy'
 import { render } from './panel-render'
 import { closeMenu, currentBranch, hideMenu, state } from './panel-state'
 import { PANEL_STYLE } from './panel-style'
 import { el } from './panel-view'
-import type { BranchAction, BranchActionResult } from './protocol'
+import type { BranchActionResult } from './protocol'
 
 const REQUEST = {
   merge: 'branch.merge',
   rebase: 'branch.rebase',
-  checkout: 'branch.checkout'
+  checkout: 'branch.checkout',
+  pull: 'branch.pull',
+  push: 'branch.push',
+  sync: 'branch.sync'
 } as const
 
 /** False until the first read settles, so the context every subscriber gets first is not read twice. */
@@ -78,8 +81,8 @@ function openMenu(ref: string, at: { x: number; y: number } | null, byKeyboard: 
     .catch(() => undefined)
 }
 
-/** Opens the confirm step for Update or Push of the branch checked out here. */
-function askCurrent(action: 'pull' | 'push'): void {
+/** Opens the confirm step for Update, Push, or Sync of the branch checked out here. */
+function askCurrent(action: 'pull' | 'push' | 'sync'): void {
   const branch = currentBranch()
   if (branch === null || state.busy) {
     return
@@ -95,7 +98,7 @@ function askCurrent(action: 'pull' | 'push'): void {
 }
 
 function requestAction(
-  action: BranchAction,
+  action: PendingAction,
   workspaceId: string,
   ref: string
 ): Promise<BranchActionResult> {
@@ -104,16 +107,27 @@ function requestAction(
   if (action === 'fetch') {
     return orca.plugin.request('repo.fetch', { workspaceId, locale }, { timeoutMs })
   }
-  if (action === 'pull') {
-    return orca.plugin.request('repo.pull', { workspaceId, locale }, { timeoutMs })
-  }
-  if (action === 'push') {
-    return orca.plugin.request('branch.push', { workspaceId, ref, locale }, { timeoutMs })
-  }
   return orca.plugin.request(REQUEST[action], { workspaceId, ref, locale }, { timeoutMs })
 }
 
-async function run(action: BranchAction, ref: string): Promise<void> {
+function settled(answer: BranchActionResult, action: PendingAction): void {
+  if (answer.ok) {
+    state.notice = {
+      tone: answer.outcome === 'conflicts' ? 'warning' : 'success',
+      text: answer.message
+    }
+    closeMenu()
+    return
+  }
+  if (action === 'fetch') {
+    state.notice = { tone: 'danger', text: answer.message }
+    closeMenu()
+    return
+  }
+  state.failure = answer.message
+}
+
+async function run(action: PendingAction, ref: string): Promise<void> {
   const id = state.workspaceId
   if (id === null || state.busy) {
     return
@@ -122,19 +136,7 @@ async function run(action: BranchAction, ref: string): Promise<void> {
   state.failure = null
   render()
   try {
-    const answer = await requestAction(action, id, ref)
-    if (answer.ok) {
-      state.notice = {
-        tone: answer.outcome === 'conflicts' ? 'warning' : 'success',
-        text: answer.message
-      }
-      closeMenu()
-    } else if (action === 'fetch') {
-      state.notice = { tone: 'danger', text: answer.message }
-      closeMenu()
-    } else {
-      state.failure = answer.message
-    }
+    settled(await requestAction(action, id, ref), action)
   } catch (error) {
     state.failure = error instanceof Error ? error.message : String(error)
   } finally {
@@ -162,6 +164,10 @@ function act(action: string | undefined): void {
   }
   if (action === 'push-current') {
     askCurrent('push')
+    return
+  }
+  if (action === 'sync-current') {
+    askCurrent('sync')
     return
   }
   if (action === 'dismiss') {

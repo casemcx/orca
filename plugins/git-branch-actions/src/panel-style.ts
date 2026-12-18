@@ -37,7 +37,6 @@ export const PANEL_STYLE = `
   .head { display: flex; align-items: center; gap: 8px; height: 24px; margin-bottom: 8px; }
   .title { margin: 0; font-size: 14px; font-weight: 600; }
   .tools { display: flex; align-items: center; gap: 4px; margin-left: auto; }
-  .tools .btn { height: 22px; padding: 0 8px; }
   .icon-btn {
     display: inline-flex; flex: none; align-items: center; justify-content: center;
     width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--control);
@@ -160,4 +159,8 @@ export const PANEL_STYLE = `
   .btn.ghost { border-color: transparent; background: transparent; }
   .btn.ghost:hover:enabled { background: var(--orca-accent); }
   .btn:disabled { opacity: 0.6; cursor: default; }
+  .sync {
+    display: flex; align-items: center; justify-content: center;
+    width: 100%; height: 32px; margin: 0 0 8px; font-weight: 600;
+  }
 `

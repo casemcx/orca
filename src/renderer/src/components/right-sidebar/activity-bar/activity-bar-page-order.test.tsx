@@ -15,13 +15,13 @@ const explorer: ActivityBarItem = {
   shortcut: ''
 }
 const checks: ActivityBarItem = { id: 'checks', title: 'Checks', icon: () => null, shortcut: '' }
-const plugin: ActivityBarItem = {
-  id: 'plugin:test/panel',
+const plugin = {
+  id: 'plugin:test/panel' as const,
   pluginKey: 'test',
   title: 'Plugin',
   icon: () => null,
   shortcut: ''
-}
+} satisfies ActivityBarItem
 const items = [explorer, checks, plugin]
 
 type BarProps = {

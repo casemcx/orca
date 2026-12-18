@@ -1,10 +1,10 @@
 // The branch menu: its action list, its confirm step and where it opens. It draws what it is
 // given; src/panel.ts owns the state and the events.
 import type { Text } from './copy'
-import { confirmCopy, type Tone } from './panel-copy'
+import { confirmCopy, type PendingAction, type Tone } from './panel-copy'
 import { icon, TONE_ICON } from './panel-icons'
 import { el } from './panel-view'
-import type { Branch, BranchAction } from './protocol'
+import type { Branch } from './protocol'
 
 function item(action: string, text: string, disabled: boolean): HTMLButtonElement {
   const node = el('button', {
@@ -56,7 +56,7 @@ export type MenuView = {
   /** A refused or failed action's message. */
   failure: string | null
   /** The action waiting for Confirm, or null for the action list. */
-  pending: BranchAction | null
+  pending: PendingAction | null
   busy: boolean
 }
 

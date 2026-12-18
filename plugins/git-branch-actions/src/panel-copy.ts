@@ -9,6 +9,19 @@ import {
   type RepoState
 } from './protocol'
 
+/** Actions the panel can confirm, including Sync which the worker runs as one request. */
+export type PendingAction = BranchAction | 'sync'
+
+export type PrimarySync = {
+  action: 'fetch' | 'pull-current' | 'push-current' | 'sync-current'
+  label: string
+  title: string
+  /** Why this action cannot run, apart from the panel being busy. */
+  disabled: boolean
+  /** In sync: a quiet fetch, not a primary action. */
+  quiet: boolean
+}
+
 export type Listing = Extract<BranchListing, { ok: true }>
 export type Tone = 'success' | 'warning' | 'danger'
 
@@ -80,6 +93,58 @@ export function pushBlocked(
   return remotes.length === 0 ? text.noRemote : text.pushNeedsRemote
 }
 
+/** The one button above Local: fetch when already in sync, else pull, push, or pull-then-push. */
+export function primarySync(
+  repo: RepoState,
+  branch: Branch | null,
+  remotes: readonly string[],
+  text: Text
+): PrimarySync {
+  const ahead = branch?.ahead ?? 0
+  const behind = branch?.behind ?? 0
+  if (branch !== null && ahead > 0 && behind > 0) {
+    const reason = pullBlocked(repo, branch, text) ?? pushBlocked(repo, branch, remotes, text)
+    const label = text.syncCounts(behind, ahead)
+    return {
+      action: 'sync-current',
+      label,
+      title: reason ?? label,
+      disabled: reason !== null,
+      quiet: false
+    }
+  }
+  if (branch !== null && behind > 0) {
+    const reason = pullBlocked(repo, branch, text)
+    const label = text.updateCommits(behind)
+    return {
+      action: 'pull-current',
+      label,
+      title: reason ?? label,
+      disabled: reason !== null,
+      quiet: false
+    }
+  }
+  if (branch !== null && ahead > 0) {
+    const reason = pushBlocked(repo, branch, remotes, text)
+    const label = text.pushCommits(ahead)
+    return {
+      action: 'push-current',
+      label,
+      title: reason ?? label,
+      disabled: reason !== null,
+      quiet: false
+    }
+  }
+  const reason = remotes.length === 0 ? text.noRemote : null
+  return {
+    action: 'fetch',
+    label: text.checkUpdates,
+    title: reason ?? text.checkUpdates,
+    disabled: reason !== null,
+    quiet: true
+  }
+}
+
 /** Notes for the current branch's menu: one line per distinct reason an item is off. */
 export function syncNotes(
   repo: RepoState,
@@ -101,12 +166,15 @@ export function syncNotes(
 }
 
 export function confirmCopy(
-  action: BranchAction,
+  action: PendingAction,
   branch: Branch,
   current: string,
   text: Text,
   remotes: readonly string[] = []
 ): { title: string; detail: string } {
+  if (action === 'sync') {
+    return { title: text.syncTitle(branch.name), detail: text.syncDetail }
+  }
   if (action === 'pull') {
     return { title: text.pullTitle(branch.name), detail: text.pullDetail }
   }

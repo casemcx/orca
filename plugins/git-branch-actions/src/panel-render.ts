@@ -3,13 +3,14 @@ import {
   blockedReason,
   findBranch,
   previewNote,
+  primarySync,
   pullBlocked,
   pushBlocked,
   syncNotes
 } from './panel-copy'
 import { menu, placeMenu } from './panel-menu'
 import { currentBranch, state, text } from './panel-state'
-import { empty, head, notice, tree } from './panel-view'
+import { empty, head, notice, syncButton, tree } from './panel-view'
 
 export function render(): void {
   const root = document.getElementById('root')
@@ -20,25 +21,8 @@ export function render(): void {
   const repo = listing?.ok === true ? listing.state : null
   const here = listing?.ok === true ? currentBranch() : null
   const remoteNames = listing?.ok === true ? listing.remotes.map((remote) => remote.name) : []
-  const pullBlock = here !== null && repo !== null ? pullBlocked(repo, here, text) : null
-  const pushBlock =
-    here !== null && repo !== null ? pushBlocked(repo, here, remoteNames, text) : null
-  const away = repo?.current === null ? text.detached(repo.detachedAt ?? '') : null
-  const nodes: Node[] = [
-    head(
-      {
-        disabled: state.loading || state.busy || state.workspaceId === null,
-        loading: state.loading,
-        fetchDisabled: listing?.ok === true && remoteNames.length === 0,
-        pullDisabled: here === null || pullBlock !== null,
-        pushDisabled: here === null || pushBlock !== null,
-        fetchTitle: listing?.ok === true && remoteNames.length === 0 ? text.noRemote : text.fetch,
-        pullTitle: pullBlock ?? away ?? text.pull,
-        pushTitle: pushBlock ?? away ?? text.push
-      },
-      text
-    )
-  ]
+  const busy = state.loading || state.busy || state.workspaceId === null
+  const nodes: Node[] = [head({ disabled: busy, loading: state.loading }, text)]
   if (state.notice !== null) {
     nodes.push(notice(state.notice.tone, state.notice.text, text, 'dismiss'))
   }
@@ -62,9 +46,7 @@ export function render(): void {
     if (repo.operation !== null) {
       nodes.push(notice('plain', text.operationInProgress(text.operation(repo.operation)), text))
     }
-    if (repo.dirty) {
-      nodes.push(notice('plain', text.dirty, text))
-    }
+    nodes.push(syncButton(primarySync(repo, here, remoteNames, text), busy))
     nodes.push(tree(listing, state.selected, state.collapsed, text))
   }
   state.menuNode = null

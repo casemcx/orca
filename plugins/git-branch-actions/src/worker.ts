@@ -77,6 +77,23 @@ function refusal(state: RepoState, branch: Branch, text: Text): Failure | null {
   return null
 }
 
+/** Why Pull or Sync cannot run on `branch`, or null when it is still checked out here. */
+function pullRefusal(state: RepoState, branch: Branch, text: Text): Failure | null {
+  if (state.current === null) {
+    return failure('detached_head', text.detached(state.detachedAt ?? ''))
+  }
+  if (!branch.current || state.current !== branch.name) {
+    return failure('branch_changed', text.branchChanged(branch.name))
+  }
+  if (state.operation !== null) {
+    return failure('operation_in_progress', text.operationPaused(text.operation(state.operation)))
+  }
+  if (branch.upstream === null) {
+    return failure('no_upstream', text.noUpstream)
+  }
+  return null
+}
+
 /** Only a ref git itself just listed is ever passed to git. */
 async function prepare(
   orca: OrcaWorkerApi,
@@ -205,32 +222,54 @@ export default function activate(orca: OrcaWorkerApi): void {
     }
   })
 
-  orca.panels.handle('repo.pull', async ({ workspaceId, locale }, { signal }) => {
+  orca.panels.handle('branch.pull', async ({ workspaceId, ref, locale }, { signal }) => {
     try {
       const text = strings(locale)
-      // Pull always means the branch checked out here, never a ref the panel names.
-      const resolved = await resolveWorkspace(orca, workspaceId, text, signal)
-      if (!resolved.ok) {
-        return resolved
+      const prepared = await prepare(orca, workspaceId, ref, text, signal)
+      if (!prepared.ok) {
+        return prepared
       }
-      const [state, { local }] = await Promise.all([
-        readState(resolved.path, signal),
-        readBranches(resolved.path, signal)
-      ])
-      const branch = local.find((candidate) => candidate.current)
-      if (!branch || state.current === null) {
-        return failure('detached_head', text.detached(state.detachedAt ?? ''))
+      return (
+        pullRefusal(prepared.state, prepared.branch, text) ??
+        (await pull(prepared.path, prepared.branch, text, signal))
+      )
+    } catch (error) {
+      return failure('failed', messageOf(error))
+    }
+  })
+
+  orca.panels.handle('branch.sync', async ({ workspaceId, ref, locale }, { signal }) => {
+    try {
+      const text = strings(locale)
+      const prepared = await prepare(orca, workspaceId, ref, text, signal)
+      if (!prepared.ok) {
+        return prepared
       }
-      if (state.operation !== null) {
+      const blocked = pullRefusal(prepared.state, prepared.branch, text)
+      if (blocked !== null) {
+        return blocked
+      }
+      const remote = pushRemote(prepared.branch, prepared.remotes)
+      if (remote === null) {
         return failure(
-          'operation_in_progress',
-          text.operationPaused(text.operation(state.operation))
+          'no_remote',
+          prepared.remotes.length === 0 ? text.noRemote : text.pushNeedsRemote
         )
       }
-      if (branch.upstream === null) {
-        return failure('no_upstream', text.noUpstream)
+      const pulled = await pull(prepared.path, prepared.branch, text, signal)
+      if (!pulled.ok || pulled.outcome === 'conflicts') {
+        return pulled
       }
-      return await pull(resolved.path, branch, text, signal)
+      const pushed = await push(prepared.path, prepared.branch, remote, text, signal)
+      if (!pushed.ok) {
+        return pushed
+      }
+      const synced: BranchActionResult = {
+        ok: true,
+        outcome: 'done',
+        message: text.synced(prepared.branch.name)
+      }
+      return synced
     } catch (error) {
       return failure('failed', messageOf(error))
     }

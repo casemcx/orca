@@ -6,12 +6,13 @@ import {
   ListChecks,
   MessagesSquare,
   Plug,
+  TerminalSquare,
   Users,
   Workflow
 } from 'lucide-react'
 import type { Translate } from '@/i18n/use-translate'
 import { AgentSessionHistoryIcon } from './agent-session-history-icon'
-import type { ActivityBarItem } from './activity-bar-buttons'
+import { NEW_TERMINAL_ACTIVITY_ID, type ActivityBarItem } from './activity-bar-buttons'
 
 export function getDefaultRightSidebarActivityItems({
   t,
@@ -19,6 +20,7 @@ export function getDefaultRightSidebarActivityItems({
   sourceControlShortcut,
   checksShortcut,
   portsShortcut,
+  newTerminalShortcut = '',
   isBot = false,
   showsHomeTab = isBot,
   needsYou = 0,
@@ -30,6 +32,7 @@ export function getDefaultRightSidebarActivityItems({
   sourceControlShortcut: string
   checksShortcut: string
   portsShortcut: string
+  newTerminalShortcut?: string
   isBot?: boolean
   showsHomeTab?: boolean
   needsYou?: number
@@ -135,6 +138,16 @@ export function getDefaultRightSidebarActivityItems({
       title: t('auto.components.right.sidebar.index.83a10e3c44', 'Checks'),
       shortcut: checksShortcut === 'Unassigned' ? '' : checksShortcut,
       gitOnly: true
+    },
+    {
+      // Opens a terminal tab in the current workspace; not a sidebar panel.
+      id: NEW_TERMINAL_ACTIVITY_ID,
+      icon: TerminalSquare,
+      title: t(
+        'auto.components.floating.terminal.FloatingTerminalPanel.3215fc73e9',
+        'New Terminal'
+      ),
+      shortcut: newTerminalShortcut === 'Unassigned' ? '' : newTerminalShortcut
     },
     {
       id: 'ports',

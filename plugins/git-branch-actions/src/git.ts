@@ -149,15 +149,10 @@ const OPERATION_MARKERS = {
 
 export async function readState(cwd: string, signal?: AbortSignal): Promise<RepoState> {
   const markers = Object.keys(OPERATION_MARKERS)
-  const [head, status, ...paths] = await Promise.all([
+  const [head, ...paths] = await Promise.all([
     git(cwd, ['symbolic-ref', '--quiet', '--short', 'HEAD'], signal),
-    // Untracked files do not block git: it refuses by itself when an operation would overwrite one.
-    git(cwd, ['status', '--porcelain', '--untracked-files=no'], signal),
     ...markers.map((marker) => git(cwd, ['rev-parse', '--git-path', marker], signal))
   ])
-  if (status.code !== 0) {
-    throw new GitError(status.stderr.trim() || 'git status failed')
-  }
   let operation: string | null = null
   for (const [index, marker] of markers.entries()) {
     const markerPath = paths[index]?.stdout.trim()
@@ -169,7 +164,7 @@ export async function readState(cwd: string, signal?: AbortSignal): Promise<Repo
   const current = head.code === 0 ? head.stdout.trim() : null
   const detachedAt =
     current === null ? await gitText(cwd, ['rev-parse', '--short', 'HEAD'], signal) : null
-  return { current, detachedAt, dirty: status.stdout.trim().length > 0, operation }
+  return { current, detachedAt, operation }
 }
 
 export type Mergeability = 'clean' | 'conflicts' | 'unknown'

@@ -24,8 +24,11 @@ const LazyTopActivityOverflowMenuContent = lazyWithRetry(
   { reloadKey: 'top-activity-overflow-menu-content' }
 )
 
+/** Opens a terminal in the current workspace. Not a sidebar tab. */
+export const NEW_TERMINAL_ACTIVITY_ID = 'new-terminal' as const
+
 export type ActivityBarItem = {
-  id: ActiveRightSidebarTab
+  id: ActiveRightSidebarTab | typeof NEW_TERMINAL_ACTIVITY_ID
   pluginKey?: string
   icon: React.ComponentType<{ size?: number; className?: string }>
   title: string
@@ -51,6 +54,10 @@ export type ActivityBarItem = {
   countLabel?: string
   /** In the top bar, a pill with its icon, title and count (shown even while open), as on a bot's page. */
   labeledTab?: boolean
+}
+
+export function isSidebarActivityTab(id: ActivityBarItem['id']): id is ActiveRightSidebarTab {
+  return id !== NEW_TERMINAL_ACTIVITY_ID
 }
 
 export const ACTIVITY_BAR_STATUS_DOT_COLOR: Record<CheckStatus, string> = {

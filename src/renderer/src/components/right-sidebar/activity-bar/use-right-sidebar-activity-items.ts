@@ -32,7 +32,7 @@ import {
 import { getActiveChecksStatus } from '../checks-panel/status/active-checks-status'
 import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
-import type { ActivityBarItem } from './activity-bar-buttons'
+import { NEW_TERMINAL_ACTIVITY_ID, type ActivityBarItem } from './activity-bar-buttons'
 import { activityItemStatus } from './activity-bar-item-names'
 import { useBotForWorkspace, useBotGroupForWorkspace } from '../../bots/bot-workspace'
 import { useFocusedChatWorkers } from '@/lib/focused-chat-workers'
@@ -61,6 +61,7 @@ export function useRightSidebarActivityItems({
   const sourceControlShortcut = useShortcutLabel('sidebar.sourceControl.toggle')
   const checksShortcut = useShortcutLabel('sidebar.checks.toggle')
   const portsShortcut = useShortcutLabel('sidebar.ports.toggle')
+  const newTerminalShortcut = useShortcutLabel('tab.newTerminal')
   const creatingWorktree = useAppStore(selectWorktreeCreationSurfaceShown)
   const activeWorktreeId = useAppStore((s) =>
     rightSidebarOpen ? selectRightSidebarOwnerWorktreeId(s) : null
@@ -134,6 +135,7 @@ export function useRightSidebarActivityItems({
       sourceControlShortcut,
       checksShortcut,
       portsShortcut,
+      newTerminalShortcut,
       isBot,
       showsHomeTab,
       needsYou,
@@ -157,6 +159,7 @@ export function useRightSidebarActivityItems({
   }, [
     checksShortcut,
     explorerShortcut,
+    newTerminalShortcut,
     pluginPanelErrors,
     visiblePluginPanels,
     portsShortcut,
@@ -171,32 +174,36 @@ export function useRightSidebarActivityItems({
   ])
 
   // Why after visibility: only tabs on screen together need names a screen reader can tell apart.
-  const visibleItems = useMemo(
-    () =>
-      withDistinctPluginPanelNames(
-        getVisibleRightSidebarActivityItems(activityItems, {
-          hasProjectOverview,
-          isFolder,
-          isFolderWorkspace,
-          hasRemoteHost,
-          isBot,
-          isGroupHome,
-          hasChatWorkers
-        }),
-        (item) => activityItemStatus(item, checksStatus)
-      ),
-    [
-      activityItems,
-      hasProjectOverview,
-      isFolder,
-      isFolderWorkspace,
-      hasRemoteHost,
-      isBot,
-      isGroupHome,
-      hasChatWorkers,
-      checksStatus
-    ]
-  )
+  const visibleItems = useMemo(() => {
+    const visible = withDistinctPluginPanelNames(
+      getVisibleRightSidebarActivityItems(activityItems, {
+        hasProjectOverview,
+        isFolder,
+        isFolderWorkspace,
+        hasRemoteHost,
+        isBot,
+        isGroupHome,
+        hasChatWorkers
+      }),
+      (item) => activityItemStatus(item, checksStatus)
+    )
+    // No workspace to open a terminal in (including while one is being created).
+    if (activeWorktreeId) {
+      return visible
+    }
+    return visible.filter((item) => item.id !== NEW_TERMINAL_ACTIVITY_ID)
+  }, [
+    activityItems,
+    activeWorktreeId,
+    hasProjectOverview,
+    isFolder,
+    isFolderWorkspace,
+    hasRemoteHost,
+    isBot,
+    isGroupHome,
+    hasChatWorkers,
+    checksStatus
+  ])
 
   const activeFolderWorkspaceKey = isFolderWorkspace ? physicalActiveWorktreeId : null
 
