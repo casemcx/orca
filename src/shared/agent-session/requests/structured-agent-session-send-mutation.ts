@@ -11,6 +11,7 @@ import {
 } from '../../rpc-contract/structured-agent-session/structured-agent-session-message-params'
 import type { StructuredAgentId } from '../lifecycle/provider-handles/agent-session-provider-handle'
 import { structuredAgentSessionPayloadFingerprint } from '../lifecycle/operations/structured-agent-session-mutation'
+import type { StructuredAgentSessionStagedTargetSelection } from '../lifecycle/provider-switch/agent-session-provider-switch'
 
 /** Control fields affect the operation fingerprint, never the body hash used for provider echoes. */
 export type StructuredAgentSessionSendControl = {
@@ -33,7 +34,7 @@ export type StructuredAgentSessionTargetSelection = {
 }
 
 export type AgentSessionTargetSelectionResult = {
-  stagedTargetSelection: StructuredAgentSessionTargetSelection | null
+  stagedTargetSelection: StructuredAgentSessionStagedTargetSelection | null
 }
 
 export type StructuredAgentSessionSendMutation = StructuredAgentSessionSendControl & {

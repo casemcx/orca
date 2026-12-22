@@ -33,6 +33,7 @@ const RANK: Record<AgentListStatus, number> = {
   unconfirmed: 4,
   working: 5,
   monitoring: 6,
+  'awaiting-reply': 7,
   interrupted: 9,
   unverifiable: 9,
   done: 9,

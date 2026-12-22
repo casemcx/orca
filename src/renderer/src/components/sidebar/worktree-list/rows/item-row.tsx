@@ -17,7 +17,7 @@ import type { WorktreeGroupBy } from '../../../../../../shared/sidebar-list/row-
 import { TREE_GUIDE_CONTENT_INDENT_PULL } from './tree-guide'
 import type { LineageToggleHandler } from '../../workspace-card/identity/worktree-lineage-toggle-handler-cache'
 import type { LineageRowFrame } from '../listing/lineage-row-projection'
-import type { WorktreeItemRow } from '../listing/renderable-rows'
+import type { WorkspaceItemRow, WorktreeItemRow } from '../listing/renderable-rows'
 import { forwardOptionPressToCardSurface, getWorktreeOptionId } from './option-dom'
 import { formatWindowLabel } from '@/lib/workspace/ownership/window-label'
 import { getSidebarWorkspaceMarkerWindowKey } from '@/lib/workspace/ownership/window-ownership-index'
@@ -40,7 +40,7 @@ export type WorktreeItemRowContext = {
   highlightedRevealRowKey: string | null
   selectedWorktreeIds: ReadonlySet<string>
   selectedWorktrees: readonly Worktree[]
-  getActiveSurfaceVariant: (row: WorktreeItemRow) => ActiveSurfaceVariant
+  getActiveSurfaceVariant: (row: WorkspaceItemRow) => ActiveSurfaceVariant
   getLineageToggleHandler: (groupKey: string) => LineageToggleHandler
   onSelectionGesture: (event: React.MouseEvent<HTMLElement>, worktree: Worktree) => boolean
   onWorktreeCardClick?: () => void
@@ -72,6 +72,7 @@ export function renderWorktreeItemRow(
 ): React.JSX.Element {
   const { left: surfaceInset, right, contentIndent: cardContentIndent } = frame
   const showTreeGuide = treeGuide !== undefined && frame.parent === null && ctx.groupBy === 'repo'
+  const groupedByProject = ctx.groupBy === 'repo' && itemRow.sectionKey !== PINNED_GROUP_KEY
   const worktreeDragGroupKey = ctx.groupKeyByRowKey.get(itemRow.rowKey)
   const worktreeIdentity = getWorktreeHostIdentity(itemRow.worktree)
   const isMultiSelected = ctx.selectedWorktreeIds.has(worktreeIdentity)
@@ -172,11 +173,11 @@ export function renderWorktreeItemRow(
         onContextMenuSelect={ctx.onContextMenuSelect}
         onCardDragStart={ctx.onCardDragStart}
         onCardDragEnd={ctx.onCardDragEnd}
-        hideRepoBadge={ctx.groupBy === 'repo' && !itemRow.showProjectName}
+        hideRepoBadge={groupedByProject && !itemRow.showProjectName}
         // Why: pinned worktrees mix repos; cross-repo children opt into the existing project-name badge.
         hostContextLabel={itemRow.hostContextLabel}
         showProjectName={itemRow.showProjectName}
-        showProjectNameBadge={ctx.groupBy !== 'repo' && ctx.multipleProjects}
+        showProjectNameBadge={!groupedByProject && ctx.multipleProjects}
         inPinnedSection={itemRow.sectionKey === PINNED_GROUP_KEY}
         renameRowKey={itemRow.rowKey}
         lineageChildCount={itemRow.lineageChildCount}
