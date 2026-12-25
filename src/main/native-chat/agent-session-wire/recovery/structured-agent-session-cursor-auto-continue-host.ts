@@ -9,6 +9,7 @@ import { structuredAgentSessionConversationFence } from '../host/structured-agen
 import type { StructuredAgentSessionMutationContext } from '../operations/structured-agent-session-mutation-context'
 import { structuredAgentSessionChildHasOpenWork } from '../termination/structured-agent-session-idle-sweep'
 import { CursorNativeChatAutoContinue } from './structured-agent-session-cursor-auto-continue'
+import { startStructuredAgentSessionIdleCompaction } from './structured-agent-session-idle-compaction'
 import {
   failureHasCursorRetriableError,
   hasCursorRetriableErrorInTurn
@@ -157,4 +158,15 @@ export function startStructuredAgentSessionCursorAutoContinue(
       controller.dispose()
     }
   }
+}
+
+export function startStructuredAgentSessionBackgroundTasks(
+  hostContext: () => StructuredAgentSessionMutationContext,
+  host: StructuredAgentSessionHost
+): { dispose: () => void } {
+  const tasks = [
+    startStructuredAgentSessionIdleCompaction(hostContext, host),
+    startStructuredAgentSessionCursorAutoContinue(hostContext, host)
+  ]
+  return { dispose: () => tasks.forEach((task) => task.dispose()) }
 }
