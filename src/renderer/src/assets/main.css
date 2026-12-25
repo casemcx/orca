@@ -2628,6 +2628,16 @@ html.native-shell .app-layout {
   pointer-events: none !important;
 }
 
+/* A close animation that never ends leaves the overlay mounted with inline pointer-events:auto. */
+[data-slot='dialog-overlay'][data-state='closed'],
+[data-slot='dialog-content'][data-state='closed'],
+[data-slot='command-dialog-content'][data-state='closed'],
+[data-slot='sheet-overlay'][data-state='closed'],
+[data-slot='sheet-content'][data-state='closed'],
+[data-radix-popper-content-wrapper]:has(> [data-state='closed']) {
+  pointer-events: none !important;
+}
+
 .titlebar {
   height: 36px;
   min-height: 36px;

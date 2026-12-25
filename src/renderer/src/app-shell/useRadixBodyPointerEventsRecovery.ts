@@ -39,10 +39,14 @@ function attachRadixBodyPointerEventsRecovery(): () => void {
     const bodyLocked = document.body.style.pointerEvents === 'none'
     if (bodyLocked && !observingPortals) {
       observingPortals = true
-      // Only watch subtree portal removals while Radix actually holds a body pointer-events lock.
+      // Watch portal removal and data-state while Radix holds the body lock. A close can flip
+      // data-state to closed without unmounting, and restoring pointer-events to the same "none"
+      // does not mutate the style attribute.
       portalObserver.observe(document.body, {
         childList: true,
-        subtree: true
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['data-state']
       })
     } else if (!bodyLocked && observingPortals) {
       observingPortals = false
