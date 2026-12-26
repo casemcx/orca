@@ -16,6 +16,7 @@ import { nativeChatQueueFollowUps } from '../../../../../shared/native-chat/inpu
 import {
   nativeChatMarksNewMessages,
   nativeChatScrollsToLatestOnSend,
+  nativeChatSendsWithModEnter,
   nativeChatShowsPromptSuggestions
 } from '../../../../../shared/native-chat/settings/native-chat-appearance-settings'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
@@ -23,6 +24,7 @@ import type { SettingsHostScope } from '../host-scope/settings-host-scope'
 import { NativeChatHostSwitchSetting } from './NativeChatHostSwitchSetting'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { getChatBehaviorEntriesByKey, getChatBehaviorTitle } from './chat-behavior-search'
+import { chatQueueFollowUpsSearchEntry } from './chat-queue-follow-ups-search-entry'
 import { getChatPermissionSearchEntry } from './chat-permission-search'
 import { matchesSettingsSearch } from '../search/settings-search'
 
@@ -67,10 +69,19 @@ export function ChatBehaviorSetting({
     entries.idleCompaction,
     entries.backgroundCompaction,
     entries.claudeArtifactTool,
-    ...(hostQueuesMessages ? [entries.queueFollowUps] : []),
+    ...(hostQueuesMessages
+      ? [
+          chatQueueFollowUpsSearchEntry(
+            entries.queueFollowUps,
+            nativeChatSendsWithModEnter(settings),
+            t
+          )
+        ]
+      : []),
     entries.scrollToLatestOnSend,
     entries.markNewMessages,
     entries.linkPreviews,
+    entries.sendWithModEnter,
     entries.composerSpellcheck,
     entries.composerMarkdown,
     entries.composerDetails,
@@ -86,6 +97,7 @@ export function ChatBehaviorSetting({
   const scrollToLatestOnSend = nativeChatScrollsToLatestOnSend(settings)
   const markNewMessages = nativeChatMarksNewMessages(settings)
   const linkPreviewsEnabled = settings.nativeChatLinkPreviews !== false
+  const sendWithModEnter = nativeChatSendsWithModEnter(settings)
   const composerSpellcheckEnabled = settings.nativeChatComposerSpellcheck !== false
   const composerMarkdownEnabled = settings.nativeChatComposerMarkdown !== false
   const composerDetailsShown = settings.nativeChatComposerDetails === true
@@ -225,7 +237,14 @@ export function ChatBehaviorSetting({
         >
           <SettingsSwitchRow
             label={entries.queueFollowUps.title}
-            description={entries.queueFollowUps.description}
+            description={
+              sendWithModEnter
+                ? t(
+                    'components.settings.nativeChat.followUpBehaviorCopyModEnter',
+                    'Hold messages and images until the turn ends. Cmd/Ctrl+Shift+Enter reverses this for one message. With an empty box, Cmd/Ctrl+Enter sends the first queued message now.'
+                  )
+                : entries.queueFollowUps.description
+            }
             checked={queueFollowUps}
             ariaLabel={entries.queueFollowUps.title}
             onChange={() => updateSettings({ nativeChatQueueFollowUps: !queueFollowUps })}
@@ -275,6 +294,20 @@ export function ChatBehaviorSetting({
             'Toggle link previews'
           )}
           onChange={() => updateSettings({ nativeChatLinkPreviews: !linkPreviewsEnabled })}
+        />
+      </SearchableSetting>
+      <SearchableSetting
+        {...entries.sendWithModEnter}
+        id={entries.sendWithModEnter.targetSectionId}
+        forceVisible={forceVisible}
+        className="max-w-none"
+      >
+        <SettingsSwitchRow
+          label={entries.sendWithModEnter.title}
+          description={entries.sendWithModEnter.description}
+          checked={sendWithModEnter}
+          ariaLabel={entries.sendWithModEnter.title}
+          onChange={() => updateSettings({ nativeChatSendWithModEnter: !sendWithModEnter })}
         />
       </SearchableSetting>
       <SearchableSetting

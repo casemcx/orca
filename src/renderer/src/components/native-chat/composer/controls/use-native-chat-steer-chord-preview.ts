@@ -4,6 +4,8 @@ import { createNativeChatSteerChordPreviewHook } from '../../../../../../shared/
 
 import type { NativeChatComposerSendIntent } from '../submit/native-chat-composer-send-intent'
 import { isMacPlatform } from '../../pane/routing/native-chat-shortcut'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { nativeChatSendsWithModEnter } from '../../../../../../shared/native-chat/settings/native-chat-appearance-settings'
 
 const useSteerChordPreview = createNativeChatSteerChordPreviewHook({ useEffect, useRef, useState })
 
@@ -19,9 +21,10 @@ export function useNativeChatSteerChordPreview(
   send: (intent?: NativeChatComposerSendIntent) => void,
   pickerOpen: boolean
 ) {
+  const modEnterSends = useAppStoreKey('settings', nativeChatSendsWithModEnter)
   return useSteerChordPreview(
     root,
-    sendState,
+    { ...sendState, modEnterSends },
     steerHead,
     () => send({ alternate: true }),
     pickerOpen,

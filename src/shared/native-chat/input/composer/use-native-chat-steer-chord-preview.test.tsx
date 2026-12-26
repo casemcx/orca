@@ -279,4 +279,33 @@ describe('createNativeChatSteerChordPreviewHook', () => {
     act(() => result.current.runPreview())
     expect(result.current.hold.spent()).toBe(false)
   })
+
+  it('previews the alternate on Cmd/Ctrl+Shift while Cmd/Ctrl+Enter sends', () => {
+    const { root, editor } = createComposerDom()
+    const rootRef = { current: root }
+    const { result } = renderHook(() =>
+      useSteerChordPreview(
+        rootRef,
+        { alternateSend: 'queue', hasDraft: true, chordSteersHead: true, modEnterSends: true },
+        () => true,
+        () => {},
+        false,
+        'Meta'
+      )
+    )
+    act(() => {
+      editor.dispatchEvent(keyEvent('keydown', { key: 'Meta', metaKey: true }))
+    })
+    act(() => {
+      vi.advanceTimersByTime(NATIVE_CHAT_STEER_CHORD_HOLD_MS)
+    })
+    expect(result.current.preview).toBeNull()
+    act(() => {
+      editor.dispatchEvent(keyEvent('keydown', { key: 'Shift', metaKey: true, shiftKey: true }))
+    })
+    act(() => {
+      vi.advanceTimersByTime(NATIVE_CHAT_STEER_CHORD_HOLD_MS)
+    })
+    expect(result.current.preview).toBe('queue')
+  })
 })

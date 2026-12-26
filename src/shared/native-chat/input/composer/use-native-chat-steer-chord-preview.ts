@@ -42,12 +42,15 @@ export function createNativeChatSteerChordPreviewHook({
     {
       alternateSend,
       hasDraft,
-      chordSteersHead
+      chordSteersHead,
+      modEnterSends = false
     }: {
       alternateSend?: NativeChatFollowUpBehavior
       hasDraft: boolean
       /** On an empty composer the chord sends the head card now (the keydown's own flag). */
       chordSteersHead: boolean
+      /** Cmd/Ctrl+Enter sends the draft, so holding the modifier previews Send rather than the alternate. */
+      modEnterSends?: boolean
     },
     /** Present only while there is a head card to steer. */
     steerHead: (() => unknown) | undefined,
@@ -59,10 +62,19 @@ export function createNativeChatSteerChordPreviewHook({
   ): NativeChatSteerChordPreviewResult {
     // 'down' while the modifier is pressed alone and the delay runs; 'held' once it has passed.
     const [chord, setChord] = useState<'up' | 'down' | 'held'>('up')
+    const [shiftHeld, setShiftHeld] = useState(false)
     const phaseRef = useRef<'up' | 'down' | 'held'>('up')
     const spentRef = useRef(false)
-    const [{ hold, release }] = useState(() => {
+    const shiftHeldRef = useRef(false)
+    const [{ hold, release, setShift }] = useState(() => {
+      const setShift = (next: boolean): void => {
+        if (shiftHeldRef.current !== next) {
+          shiftHeldRef.current = next
+          setShiftHeld(next)
+        }
+      }
       const release = (): void => {
+        setShift(false)
         if (phaseRef.current !== 'up') {
           phaseRef.current = 'up'
           setChord('up')
@@ -76,11 +88,13 @@ export function createNativeChatSteerChordPreviewHook({
           release()
         }
       }
-      return { hold, release }
+      return { hold, release, setShift }
     })
     const held = chord === 'held'
     const steersHead = chordSteersHead && steerHead !== undefined
-    const enabled = alternateSend !== undefined || steersHead
+    const enabled = modEnterSends
+      ? (steersHead && !hasDraft) || (hasDraft && alternateSend !== undefined)
+      : alternateSend !== undefined || steersHead
     const enabledRef = useRef(enabled)
     useEffect(() => {
       enabledRef.current = enabled
@@ -98,7 +112,30 @@ export function createNativeChatSteerChordPreviewHook({
         spentRef.current = false
         release()
       }
+      const armHold = (resetSpent: boolean): void => {
+        if (resetSpent) {
+          spentRef.current = false
+        }
+        if (enabledRef.current && phaseRef.current === 'up') {
+          phaseRef.current = 'down'
+          setChord('down')
+        }
+      }
       const onKeyDown = (event: KeyboardEvent): void => {
+        // Cmd/Ctrl+Enter send moves the alternate onto Shift; that hold still previews it.
+        if (
+          modEnterSends &&
+          event.key === 'Shift' &&
+          isPromptEditor(event.target) &&
+          (mac ? event.metaKey : event.ctrlKey) &&
+          !event.altKey
+        ) {
+          setShift(true)
+          if (!event.repeat) {
+            armHold(false)
+          }
+          return
+        }
         // Any other key means a chord is under way (Enter included): it runs, the preview goes, hold stays.
         if (event.key !== chordKey) {
           release()
@@ -109,20 +146,22 @@ export function createNativeChatSteerChordPreviewHook({
           release()
           return
         }
-        // During IME composition the IME owns Enter; Shift or Alt already down makes it another chord.
+        // During IME composition the IME owns Enter; Alt already down makes it another chord.
         const otherModifier =
-          event.shiftKey || event.altKey || (mac ? event.ctrlKey : event.metaKey)
+          event.altKey ||
+          (mac ? event.ctrlKey : event.metaKey) ||
+          (event.shiftKey && !modEnterSends)
         if (event.isComposing || otherModifier) {
           release()
         } else if (!event.repeat) {
-          spentRef.current = false
-          if (enabledRef.current && phaseRef.current === 'up') {
-            phaseRef.current = 'down'
-            setChord('down')
-          }
+          setShift(event.shiftKey)
+          armHold(true)
         }
       }
       const onKeyUp = (event: KeyboardEvent): void => {
+        if (event.key === 'Shift' && isPromptEditor(event.target)) {
+          setShift(false)
+        }
         if (event.key === chordKey && isPromptEditor(event.target)) {
           resetHold()
         }
@@ -158,7 +197,7 @@ export function createNativeChatSteerChordPreviewHook({
         document.removeEventListener('visibilitychange', onHidden)
         resetHold()
       }
-    }, [root, chordKey, release])
+    }, [root, chordKey, modEnterSends, release, setShift])
 
     useEffect(() => {
       if (chord !== 'down') {
@@ -177,7 +216,11 @@ export function createNativeChatSteerChordPreviewHook({
       !held || pickerOpen
         ? null
         : hasDraft
-          ? (alternateSend ?? null)
+          ? modEnterSends
+            ? shiftHeld
+              ? (alternateSend ?? null)
+              : null
+            : (alternateSend ?? null)
           : steersHead
             ? 'steer-queued'
             : null

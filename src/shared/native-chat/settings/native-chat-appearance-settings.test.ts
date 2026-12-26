@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  nativeChatSendsWithModEnter,
   normalizeNativeChatAppearanceSettings,
   resetNativeChatAppearanceSettings,
   resolveNativeChatAppearanceSettings
@@ -39,5 +40,14 @@ describe('native chat appearance lineHeight persistence', () => {
     expect(resetNativeChatAppearanceSettings(withFutureKey)).toEqual({
       futureSetting: 'keep'
     })
+  })
+})
+
+describe('nativeChatSendsWithModEnter', () => {
+  it('stays off unless the setting is explicitly on', () => {
+    expect(nativeChatSendsWithModEnter(undefined)).toBe(false)
+    expect(nativeChatSendsWithModEnter({})).toBe(false)
+    expect(nativeChatSendsWithModEnter({ nativeChatSendWithModEnter: false })).toBe(false)
+    expect(nativeChatSendsWithModEnter({ nativeChatSendWithModEnter: true })).toBe(true)
   })
 })

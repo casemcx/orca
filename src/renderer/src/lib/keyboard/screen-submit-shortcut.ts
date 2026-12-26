@@ -61,3 +61,7 @@ export function getScreenSubmitModifierLabel(): string {
 export function getScreenSubmitShortcutLabel(): string {
   return getShortcutPlatform() === 'darwin' ? '⌘ Enter' : 'Ctrl+Enter'
 }
+
+export function getScreenSubmitShiftShortcutLabel(): string {
+  return getShortcutPlatform() === 'darwin' ? '⌘⇧ Enter' : 'Ctrl+Shift+Enter'
+}

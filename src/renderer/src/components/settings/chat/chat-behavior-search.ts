@@ -6,6 +6,7 @@ import type { SettingsSearchEntry } from '../search/settings-search'
 import { NATIVE_CHAT_RESUME_SETTING_SECTION_ID } from './native-chat-resume-setting-target'
 import { NATIVE_CHAT_USAGE_LIMIT_CONTINUE_SETTING_SECTION_ID } from './native-chat-usage-limit-continue-setting-target'
 import { getChatBehaviorCompactionEntries } from './chat-behavior-compaction-search'
+import { chatQueueFollowUpsSearchEntry } from './chat-queue-follow-ups-search-entry'
 
 export const getChatBehaviorTitle = (t: Translate = translate): string =>
   t('components.settings.nativeChat.behaviorTitle', 'Behavior')
@@ -147,6 +148,27 @@ export const getChatBehaviorEntriesByKey = createLocalizedCatalog(() => ({
       )
     ]
   },
+  sendWithModEnter: {
+    targetSectionId: 'chat-send-with-mod-enter',
+    title: translate(
+      'components.settings.nativeChat.sendWithModEnterTitle',
+      'Send with Cmd/Ctrl+Enter'
+    ),
+    description: translate(
+      'components.settings.nativeChat.sendWithModEnterCopy',
+      'Enter adds a new line. Cmd/Ctrl+Enter sends. With an empty box, Cmd/Ctrl+Enter sends the first queued message now. Cmd/Ctrl+Shift+Enter reverses queue or steer for one message.'
+    ),
+    keywords: [
+      ...translateSearchKeyword(
+        'components.settings.nativeChat.sendWithModEnterSearchEnter',
+        'enter'
+      ),
+      ...translateSearchKeyword(
+        'components.settings.nativeChat.sendWithModEnterSearchNewline',
+        'newline'
+      )
+    ]
+  },
   composerSpellcheck: {
     targetSectionId: 'chat-composer-spellcheck',
     title: translate(
@@ -271,5 +293,7 @@ export const getChatBehaviorEntriesByKey = createLocalizedCatalog(() => ({
 }))
 
 export function getChatBehaviorSearchEntries(t?: Translate): SettingsSearchEntry[] {
-  return [{ title: getChatBehaviorTitle(t) }, ...Object.values(getChatBehaviorEntriesByKey())]
+  const entries = getChatBehaviorEntriesByKey()
+  const queueFollowUps = chatQueueFollowUpsSearchEntry(entries.queueFollowUps, undefined, t)
+  return [{ title: getChatBehaviorTitle(t) }, ...Object.values({ ...entries, queueFollowUps })]
 }

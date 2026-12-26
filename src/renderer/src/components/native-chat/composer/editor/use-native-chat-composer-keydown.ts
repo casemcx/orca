@@ -13,6 +13,8 @@ import type { NativeChatComposerInput } from './native-chat-composer-input'
 import type { ComposerAutocomplete } from '../../../../../../shared/native-chat/input/composer/native-chat-composer-autocomplete'
 import type { NativeChatPickerItem } from '../../../../../../shared/native-chat/input/composer/native-chat-picker-items'
 import { isMacPlatform } from '../../pane/routing/native-chat-shortcut'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { nativeChatSendsWithModEnter } from '../../../../../../shared/native-chat/settings/native-chat-appearance-settings'
 import type { NativeChatMentionFiles } from '../pickers/use-native-chat-mention-files'
 import type { NativeChatFollowUpBehavior } from '../../../../../../shared/native-chat/input/composer/native-chat-follow-up-behavior'
 import type { NativeChatSteerChordHold } from '../../../../../../shared/native-chat/input/composer/use-native-chat-steer-chord-preview'
@@ -83,6 +85,7 @@ export function useNativeChatComposerKeyDown({
   // Read through a ref: the transcript changes on every streamed frame.
   const recallRef = useRef(recall)
   recallRef.current = recall
+  const sendWithModEnter = useAppStoreKey('settings', nativeChatSendsWithModEnter)
   return useCallback(
     (event) => {
       if (isComposing() || event.nativeEvent.isComposing || event.keyCode === 229) {
@@ -164,28 +167,67 @@ export function useNativeChatComposerKeyDown({
         return
       }
       const modified = event.key === 'Enter' && (isMacPlatform() ? event.metaKey : event.ctrlKey)
+      const hasComposerContent = draft.trim() !== '' || hasAttachments
+      const sendAlternate = (): void => {
+        // The other thing than the setting, for this one message.
+        if (alternateSend === 'queue') {
+          chordHold?.spend()
+        }
+        send({ alternate: true })
+      }
+      const sendDraft = (): void => {
+        // A plain send queues while the alternate would steer; spend so this hold cannot send it next.
+        if (sendWithModEnter && alternateSend === 'steer') {
+          chordHold?.spend()
+        }
+        send()
+      }
+      const steerQueuedHead = (): boolean => {
+        // Nothing of its own to steer, so the head card goes; skip if this hold just queued a draft.
+        if (chordSteersHead && steerHead && !event.repeat && !chordHold?.spent()) {
+          steerHead()
+          return true
+        }
+        return false
+      }
       // Why before Shift+Enter: that adds a newline, and this chord leaves the draft alone.
       if (modified && event.shiftKey) {
         event.preventDefault()
         // A held chord would otherwise steer each card that becomes the head.
         if (!event.repeat) {
-          steerHead?.()
+          if (sendWithModEnter && hasComposerContent) {
+            sendAlternate()
+          } else if (sendWithModEnter) {
+            steerQueuedHead()
+          } else {
+            steerHead?.()
+          }
         }
         return
       }
       if (event.key === 'Enter' && !event.shiftKey) {
+        // Cmd/Ctrl+Enter send leaves a plain Enter as a newline, except an empty launch prompt.
+        if (sendWithModEnter && !modified) {
+          if (!hasComposerContent) {
+            event.preventDefault()
+            send()
+          }
+          return
+        }
         event.preventDefault()
         if (!modified) {
           send()
-        } else if (draft.trim() !== '' || hasAttachments) {
-          // The other thing than the setting, for this one message.
-          if (alternateSend === 'queue') {
-            chordHold?.spend()
+        } else if (hasComposerContent) {
+          if (sendWithModEnter) {
+            sendDraft()
+          } else {
+            sendAlternate()
           }
-          send({ alternate: true })
-        } else if (chordSteersHead && !event.repeat && !chordHold?.spent()) {
-          // Nothing of its own to steer, so the head card goes; skip if this hold just queued a draft.
-          steerHead?.()
+        } else if (chordSteersHead) {
+          steerQueuedHead()
+        } else if (sendWithModEnter) {
+          // An empty launch prompt has no queued card; its send still starts the agent.
+          send()
         }
         return
       }
@@ -233,6 +275,7 @@ export function useNativeChatComposerKeyDown({
       isComposing,
       mentionFiles,
       send,
+      sendWithModEnter,
       steerHead,
       chordSteersHead,
       alternateSend,

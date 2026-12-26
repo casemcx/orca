@@ -47,6 +47,15 @@ export type NativeChatGlobalSettings = {
   nativeChatComposerDetails?: boolean
   /** The chat header's Continue in terminal button; off for new profiles, on for older ones. */
   nativeChatContinueInTerminalButton?: boolean
+  /** Enter adds a line and Cmd/Ctrl+Enter sends; absent means Enter sends. */
+  nativeChatSendWithModEnter?: boolean
+}
+
+/** Only explicit ON makes Cmd/Ctrl+Enter the send chord. */
+export function nativeChatSendsWithModEnter(
+  settings: { readonly nativeChatSendWithModEnter?: unknown } | null | undefined
+): boolean {
+  return settings?.nativeChatSendWithModEnter === true
 }
 
 /** Not written into default settings, so flipping this reaches everyone who never chose. */
